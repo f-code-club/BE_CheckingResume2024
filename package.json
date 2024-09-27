@@ -1,14 +1,22 @@
 {
-  "name": "elysia",
+  "name": "be-checking-resume",
   "version": "1.0.50",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "bun run --watch src/index.ts"
   },
   "dependencies": {
-    "elysia": "latest"
+    "@elysiajs/cors": "^1.1.1",
+    "@elysiajs/jwt": "^1.1.1",
+    "@elysiajs/swagger": "^1.1.1",
+    "bcrypt": "^5.1.1",
+    "elysia": "latest",
+    "googleapis": "^144.0.0",
+    "pratica": "^2.3.0",
+    "tslog": "^4.9.3"
   },
   "devDependencies": {
+    "@types/bcrypt": "^5.0.2",
     "bun-types": "latest"
   },
   "module": "src/index.js"
