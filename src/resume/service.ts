@@ -10,7 +10,7 @@ type ResumeInfo = { id: number; path: string };
 const SCOPES = ['https://www.googleapis.com/auth/drive'];
 
 const auth = new google.auth.GoogleAuth({
-    keyFile: './token.json',
+    keyFile: process.env.TOKEN_PATH,
     scopes: SCOPES,
 });
 
