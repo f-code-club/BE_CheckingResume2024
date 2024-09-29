@@ -1,0 +1,42 @@
+services:
+  resume-api:
+    build:
+      context: .
+      dockerfile: ./src/api/Dockerfile
+    ports:
+      - ${PORT}:${PORT}
+    environment:
+      - TOKEN_PATH=${TOKEN_PATH}
+      - HASH_ROUND=${HASH_ROUND}
+      - JWT_SECRET=${JWT_SECRET}
+      - PORT=${PORT}
+      - FRONTEND_URL=${FRONTEND_URL}
+      - DATABASE_URL=${DATABASE_URL}
+      - EMAIL=${EMAIL}
+      - PASSWORD=${PASSWORD}
+  mail_reader:
+    build:
+      context: .
+      dockerfile: ./src/mail_reader/Dockerfile
+    environment:
+      - TOKEN_PATH=${TOKEN_PATH}
+      - HASH_ROUND=${HASH_ROUND}
+      - JWT_SECRET=${JWT_SECRET}
+      - PORT=${PORT}
+      - FRONTEND_URL=${FRONTEND_URL}
+      - DATABASE_URL=${DATABASE_URL}
+      - EMAIL=${EMAIL}
+      - PASSWORD=${PASSWORD}
+  mail_sender:
+    build:
+      context: .
+      dockerfile: ./src/mail_sender/Dockerfile
+    environment:
+      - TOKEN_PATH=${TOKEN_PATH}
+      - HASH_ROUND=${HASH_ROUND}
+      - JWT_SECRET=${JWT_SECRET}
+      - PORT=${PORT}
+      - FRONTEND_URL=${FRONTEND_URL}
+      - DATABASE_URL=${DATABASE_URL}
+      - EMAIL=${EMAIL}
+      - PASSWORD=${PASSWORD}
