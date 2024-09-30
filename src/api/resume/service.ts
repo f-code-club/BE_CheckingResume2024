@@ -1,11 +1,10 @@
 import { Err, Ok, Result } from 'pratica';
 import { Resume, Feedback } from './model';
-import { Database } from 'bun:sqlite';
 import { ApiError } from '../error';
 import { google } from 'googleapis';
-import { logger } from '../logger';
-
-type ResumeInfo = { id: number; path: string };
+import { logger } from '../../logger';
+import { Pool } from 'pg';
+import * as query from '../../database/query_sql';
 
 const SCOPES = ['https://www.googleapis.com/auth/drive'];
 
@@ -20,16 +19,12 @@ const drive = google.drive({
 });
 
 export class ResumeService {
-    private resume_infos: ResumeInfo[] = [];
+    private resume_infos: query.get_new_resumesRow[] = [];
 
-    private load_all_resume(db: Database): Result<void, ApiError> {
+    private async load_all_resume(pool: Pool): Promise<Result<void, ApiError>> {
         try {
-            this.resume_infos = db
-                .query<
-                    ResumeInfo,
-                    []
-                >('SELECT id, path FROM resumes WHERE judge_id IS NULL')
-                .all();
+            this.resume_infos = await query.get_new_resumes(pool);
+            logger.info(`Loaded ${this.resume_infos.length} resumes`);
         } catch (error) {
             logger.error(error);
             return Err({
@@ -40,9 +35,9 @@ export class ResumeService {
         return Ok();
     }
 
-    public async get_resume(db: Database): Promise<Result<Resume, ApiError>> {
+    public async get_resume(pool: Pool): Promise<Result<Resume, ApiError>> {
         if (this.resume_infos.length === 0) {
-            const load_result = this.load_all_resume(db);
+            const load_result = await this.load_all_resume(pool);
             if (load_result.isErr()) {
                 return Err(load_result.value() as ApiError);
             }
@@ -69,31 +64,40 @@ export class ResumeService {
         });
     }
 
-    public add_feedback(
+    public async get_pending_resume(
+        id: number,
+        pool: Pool,
+    ): Promise<Result<Uint8Array, ApiError>> {
+        const resume = await query.get_pending_resumes(pool, { id: id });
+        if (resume === null) {
+            return Err({ message: 'No pending resumes' });
+        }
+
+        const response = await drive.files.get(
+            { fileId: resume.path, alt: 'media' },
+            {
+                responseType: 'stream',
+            },
+        );
+
+        const data = Buffer.concat(await response.data.toArray()).buffer;
+
+        return Ok(new Uint8Array(data));
+    }
+
+    public async add_feedback(
         judge_id: number,
         feedback: Feedback,
-        db: Database,
-    ): Result<void, ApiError> {
+        pool: Pool,
+    ): Promise<Result<void, ApiError>> {
         try {
-            const query_result = db
-                .query(
-                    `
-                UPDATE resumes
-                SET
-                    feedback = $feedback,
-                    judge_id = $judge_id
-                WHERE
-                    id = $resume_id AND
-                    judge_id IS NULL
-            `,
-                )
-                .run({
-                    resume_id: feedback.id,
-                    feedback: feedback.feedback,
-                    judge_id,
-                });
+            const row = await query.add_feedback(pool, {
+                id: feedback.id,
+                feedback: feedback.feedback,
+                judgeId: judge_id,
+            });
 
-            if (query_result.changes === 0) {
+            if (row === null) {
                 return Err({
                     message: 'Resume not found or already has feedback',
                 });

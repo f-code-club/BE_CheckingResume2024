@@ -1,13 +1,11 @@
 import { Elysia } from 'elysia';
-import { Database } from 'bun:sqlite';
 import swagger from '@elysiajs/swagger';
 import { judge } from './judge';
 import { resume } from './resume';
 import cors from '@elysiajs/cors';
 import jwt, { JWTPayloadSpec } from '@elysiajs/jwt';
-import { logger } from './logger';
-
-const db = new Database(`${process.env.DB_NAME!}.db`, { strict: true });
+import { logger } from '../logger';
+import { pool } from '../database';
 
 const app = new Elysia()
     .use(
@@ -16,7 +14,7 @@ const app = new Elysia()
             secret: process.env.JWT_SECRET!,
         }),
     )
-    .state('db', db)
+    .state('db', pool)
     .use(
         cors({
             origin: process.env.FRONTEND_URL!,
