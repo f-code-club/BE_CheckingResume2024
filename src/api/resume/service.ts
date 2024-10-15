@@ -1,22 +1,10 @@
 import { Err, Ok, Result } from 'pratica';
-import { Resume, Feedback } from './model';
+import { Resume, Feedback, UnapprovedResume } from './model';
 import { ApiError } from '../error';
-import { google } from 'googleapis';
 import { logger } from '../../logger';
 import { Pool } from 'pg';
 import * as query from '../../database/query_sql';
-
-const SCOPES = ['https://www.googleapis.com/auth/drive'];
-
-const auth = new google.auth.GoogleAuth({
-    keyFile: process.env.TOKEN_PATH,
-    scopes: SCOPES,
-});
-
-const drive = google.drive({
-    version: 'v3',
-    auth: auth,
-});
+import * as drive from '../util/drive';
 
 export class ResumeService {
     private resume_infos: query.get_new_resumesRow[] = [];
@@ -48,41 +36,32 @@ export class ResumeService {
             return Err({ message: 'All resumes have been processed' });
         }
 
-        const response = await drive.files.get(
-            { fileId: resume_info.path, alt: 'media' },
-            {
-                responseType: 'stream',
-            },
-        );
-        const data = Buffer.concat(await response.data.toArray()).toString(
-            'base64',
-        );
-
         return Ok({
             id: resume_info.id,
-            data: data,
+            data: await drive.get_by_path(resume_info.path),
         });
     }
 
-    public async get_pending_resume(
-        id: number,
+    public async get_unapproved_resume(
         pool: Pool,
-    ): Promise<Result<Uint8Array, ApiError>> {
-        const resume = await query.get_pending_resumes(pool, { id: id });
+    ): Promise<Result<UnapprovedResume, ApiError>> {
+        const resume = await query.get_unapproved_resume(pool);
         if (resume === null) {
             return Err({ message: 'No pending resumes' });
         }
 
-        const response = await drive.files.get(
-            { fileId: resume.path, alt: 'media' },
-            {
-                responseType: 'stream',
-            },
-        );
+        return Ok({
+            id: resume.id,
+            data: await drive.get_by_path(resume.path),
+            judge_name: resume.judgeName,
+            feedback: resume.feedback!,
+        });
+    }
 
-        const data = Buffer.concat(await response.data.toArray()).buffer;
-
-        return Ok(new Uint8Array(data));
+    public async approve_resume(id: number, pool: Pool): Promise<void> {
+        await query.approve_resume(pool, {
+            id: id,
+        });
     }
 
     public async add_feedback(

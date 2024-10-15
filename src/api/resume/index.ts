@@ -1,11 +1,10 @@
 import { t } from 'elysia';
-import { ResumeModel } from './model';
+import { UnapprovedResume, ResumeModel } from './model';
 import { ResumeService } from './service';
 import { App } from '..';
 import { ChangePrefix } from '../util';
 import { JudgeService } from '../judge/service';
-import { ApiErrorModel } from '../error';
-import { logger } from '../../logger';
+import { ApiError, ApiErrorModel } from '../error';
 
 export const resume = (app: ChangePrefix<App, '/resume'>) => {
     app.use(ResumeModel)
@@ -13,26 +12,40 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
             resume_service: new ResumeService(),
         })
         .get(
-            '/:id',
-            async ({ params, set, resume_service, store, error }) => {
-                set.headers['content-type'] = 'application/pdf';
-                set.headers['content-disposition'] = `attachment;filename=${params.id}.pdf`;
-                return (await resume_service.get_pending_resume(params.id, store.db))
-                    .mapErr((e) => {
-                        return error('Bad Request', e);
-                    })
-                    .value();
+            '/admin/get-unapproved',
+            async ({ resume_service, store, error }) => {
+                const resume_err = await resume_service.get_unapproved_resume(
+                    store.db,
+                );
+                if (resume_err.isErr()) {
+                    return error('Bad Request', resume_err.value() as ApiError);
+                }
+                const resume = resume_err.value() as UnapprovedResume;
+
+                return resume;
             },
             {
-                params: t.Object({
-                    id: t.Number()
-                }),
                 response: {
-                    200: t.Uint8Array(),
+                    200: 'resume.unapproved-resume',
                     400: ApiErrorModel,
                 },
                 detail: {
                     description: 'Get a resume pdf',
+                    tags: ['Resume'],
+                },
+            },
+        )
+        .post(
+            '/admin/approve',
+            async ({ body, resume_service, store }) => {
+                resume_service.approve_resume(body.id, store.db);
+            },
+            {
+                body: t.Object({
+                    id: t.Number(),
+                }),
+                detail: {
+                    description: 'Approve a resume pdf',
                     tags: ['Resume'],
                 },
             },
