@@ -95,6 +95,28 @@ export async function get_judge_by_username(client: Client, args: get_judge_by_u
     };
 }
 
+export const get_last_resume_idQuery = `-- name: get_last_resume_id :one
+SELECT MAX(id) as max FROM resumes`;
+
+export interface get_last_resume_idRow {
+    max: string;
+}
+
+export async function get_last_resume_id(client: Client): Promise<get_last_resume_idRow | null> {
+    const result = await client.query({
+        text: get_last_resume_idQuery,
+        values: [],
+        rowMode: "array"
+    });
+    if (result.rows.length !== 1) {
+        return null;
+    }
+    const row = result.rows[0];
+    return {
+        max: row[0]
+    };
+}
+
 export const get_new_resumesQuery = `-- name: get_new_resumes :many
 SELECT id, path
 FROM resumes
@@ -119,23 +141,23 @@ export async function get_new_resumes(client: Client): Promise<get_new_resumesRo
     });
 }
 
-export const get_pending_resumesQuery = `-- name: get_pending_resumes :one
+export const get_resume_by_idQuery = `-- name: get_resume_by_id :one
 SELECT path
 FROM resumes
-WHERE approved = false AND id = $1
+WHERE id = $1
 LIMIT 1`;
 
-export interface get_pending_resumesArgs {
+export interface get_resume_by_idArgs {
     id: number;
 }
 
-export interface get_pending_resumesRow {
+export interface get_resume_by_idRow {
     path: string;
 }
 
-export async function get_pending_resumes(client: Client, args: get_pending_resumesArgs): Promise<get_pending_resumesRow | null> {
+export async function get_resume_by_id(client: Client, args: get_resume_by_idArgs): Promise<get_resume_by_idRow | null> {
     const result = await client.query({
-        text: get_pending_resumesQuery,
+        text: get_resume_by_idQuery,
         values: [args.id],
         rowMode: "array"
     });
@@ -183,11 +205,59 @@ export async function add_feedback(client: Client, args: add_feedbackArgs): Prom
     };
 }
 
+export const get_unapproved_resumeQuery = `-- name: get_unapproved_resume :one
+SELECT resumes.id, path, judges.name as judge_name, feedback
+FROM resumes
+INNER JOIN judges ON judges.id = resumes.judge_id
+WHERE approved = false AND judge_id IS NOT NULL
+LIMIT 1`;
+
+export interface get_unapproved_resumeRow {
+    id: number;
+    path: string;
+    judgeName: string;
+    feedback: string | null;
+}
+
+export async function get_unapproved_resume(client: Client): Promise<get_unapproved_resumeRow | null> {
+    const result = await client.query({
+        text: get_unapproved_resumeQuery,
+        values: [],
+        rowMode: "array"
+    });
+    if (result.rows.length !== 1) {
+        return null;
+    }
+    const row = result.rows[0];
+    return {
+        id: row[0],
+        path: row[1],
+        judgeName: row[2],
+        feedback: row[3]
+    };
+}
+
+export const approve_resumeQuery = `-- name: approve_resume :exec
+UPDATE resumes SET approved = true WHERE id = $1`;
+
+export interface approve_resumeArgs {
+    id: number;
+}
+
+export async function approve_resume(client: Client, args: approve_resumeArgs): Promise<void> {
+    await client.query({
+        text: approve_resumeQuery,
+        values: [args.id],
+        rowMode: "array"
+    });
+}
+
 export const create_resumeQuery = `-- name: create_resume :exec
-INSERT INTO resumes (author, path, created_at)
-VALUES ($1, $2, $3)`;
+INSERT INTO resumes (id, author, path, created_at)
+VALUES ($1, $2, $3, $4)`;
 
 export interface create_resumeArgs {
+    id: number;
     author: string;
     path: string;
     createdAt: Date;
@@ -196,7 +266,7 @@ export interface create_resumeArgs {
 export async function create_resume(client: Client, args: create_resumeArgs): Promise<void> {
     await client.query({
         text: create_resumeQuery,
-        values: [args.author, args.path, args.createdAt],
+        values: [args.id, args.author, args.path, args.createdAt],
         rowMode: "array"
     });
 }

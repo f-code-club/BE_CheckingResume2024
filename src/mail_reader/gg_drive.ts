@@ -14,6 +14,7 @@ export async function upload_file(file_path: string): Promise<string | null | un
     const file_name = path.basename(file_path);
     const file_metadata = {
         name: file_name,
+        parents: ['1f8_oiE5Wfnpx4g5fLYHRTzueqfezdy0t']
     };
     const media = {
         mimeType: 'application/pdf',

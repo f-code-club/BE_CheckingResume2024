@@ -8,6 +8,14 @@ export const ResumeModel = new Elysia().model({
             data: t.String(),
         }),
     ),
+    'resume.unapproved-resume': t.Optional(
+        t.Object({
+            id: t.Number(),
+            data: t.String(),
+            judge_name: t.String(),
+            feedback: t.String(),
+        }),
+    ),
     'resume.feedback': t.Object({
         id: t.Number(),
         feedback: t.String(),
@@ -15,4 +23,5 @@ export const ResumeModel = new Elysia().model({
 });
 
 export type Resume = ModelType<(typeof ResumeModel.models)['resume.resume']>;
+export type UnapprovedResume = ModelType<(typeof ResumeModel.models)['resume.unapproved-resume']>;
 export type Feedback = ModelType<(typeof ResumeModel.models)['resume.feedback']>;
