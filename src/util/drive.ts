@@ -44,3 +44,22 @@ export const upload_file = (
             : errAsync(`Failed to upload file ${file_path}`),
     );
 };
+
+export const get = (path: string): ResultAsync<string, string> =>
+    ResultAsync.fromPromise(
+        drive.files.get(
+            { fileId: path, alt: 'media' },
+            {
+                responseType: 'stream',
+            },
+        ),
+        (err) => {
+            logger.error(err);
+            return `Failed to get file with path ${path}`;
+        },
+    ).andThen((response) =>
+        ResultAsync.fromPromise(response.data.toArray(), (err) => {
+            logger.error(err);
+            return `Failed to get file with path ${path}`;
+        }).map((binary) => Buffer.concat(binary).toString('base64')),
+    );
