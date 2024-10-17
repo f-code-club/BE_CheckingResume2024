@@ -6,15 +6,33 @@ CREATE TABLE IF NOT EXISTS judges(
     created_at date DEFAULT now() NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS resumes(
+CREATE TABLE IF NOT EXISTS candidates(
     id serial primary key,
-    author character varying(64) NOT NULL,
-    path character varying(64) NOT NULL,
-    feedback text DEFAULT NULL,
+    email character varying(64) NOT NULL UNIQUE,
     judge_id integer DEFAULT NULL,
-    approved boolean DEFAULT false NOT NULL,
-    sent boolean DEFAULT false NOT NULL,
-    created_at date DEFAULT now() NOT NULL,
 
     FOREIGN KEY (judge_id) REFERENCES judges(id)
+);
+
+CREATE TYPE resume_state AS ENUM (
+    'unassigned',
+    'pending',
+    'finished',
+    'approved',
+    'archived'
+);
+
+CREATE TABLE IF NOT EXISTS resumes(
+    id serial primary key,
+    candidate_id integer NOT NULL,
+    subject text NOT NULL,
+    content text NOT NULL,
+    pdf_path character varying(64) NOT NULL,
+    state resume_state DEFAULT 'unassigned',
+    created_at date DEFAULT now() NOT NULL,
+
+    score int DEFAULT NULL,
+    feedback text DEFAULT NULL,
+
+    FOREIGN KEY(candidate_id) REFERENCES candidates(id)
 );
