@@ -1,97 +1,142 @@
-import { CreateData, LoginData } from './model';
+import { CreateData, LoginData, Overview } from './model';
 import bcrypt from 'bcrypt';
-import { Err, Maybe, nullable, Ok, Result } from 'pratica';
-import { ApiError } from '../error';
 import { logger } from '../../logger';
 import { Jwt } from '..';
 import { Pool } from 'pg';
 import * as query from '../../database/query_sql';
+import { err, ok, Result, ResultAsync } from 'neverthrow';
 
-export abstract class JudgeService {
-    public static async create(
-        data: CreateData,
-        pool: Pool,
-    ): Promise<Result<void, ApiError>> {
-        try {
-            data.password = await bcrypt.hash(
-                data.password,
-                Number(process.env.HASH_ROUND!),
-            );
-        } catch (error) {
-            logger.error(error);
-            return Err({
-                message: 'Something went wrong while processing password',
-            });
-        }
+const hash = (password: string): ResultAsync<string, string> =>
+    ResultAsync.fromPromise(
+        bcrypt.hash(password, Number(process.env.HASH_ROUND!)),
+        (err) => {
+            logger.error(err);
+            return 'Something went wrong while processing password';
+        },
+    );
 
-        try {
-            await query.create_judge(pool, data);
-        } catch (error) {
-            logger.error(error);
-            return Err({
-                message: 'This username already exists',
-            });
-        }
+const compare_password = (
+    password: string,
+    database_password: string,
+): ResultAsync<boolean, string> =>
+    ResultAsync.fromPromise(
+        bcrypt.compare(password, database_password),
+        (err) => {
+            logger.error(err);
+            return 'Malformed password';
+        },
+    );
 
-        logger.info(`Judge ${data.name} created`);
-
-        return Ok();
+export const create = async (
+    data: CreateData,
+    pool: Pool,
+): Promise<Result<void, string>> => {
+    const hashed_password = await hash(data.password);
+    if (hashed_password.isErr()) {
+        return err(hashed_password.error);
     }
 
-    /// Return access_token
-    public static async login(
-        data: LoginData,
-        jwt: Jwt,
-        pool: Pool,
-    ): Promise<Result<string, ApiError>> {
-        try {
-            const account = await query.get_judge_by_username(pool, {
-                username: data.username,
-            });
-            if (account === null) {
-                return Err({
-                    message: `User with name ${data.username} does not exist`,
-                });
-            }
+    await ResultAsync.fromPromise(
+        query.create_judge(pool, {
+            username: data.username,
+            password: hashed_password.value,
+            name: data.name,
+        }),
+        (err) => {
+            logger.error(err);
+            return 'This username already exists';
+        },
+    );
 
-            const is_password_matched = await bcrypt.compare(
-                data.password,
-                account.password,
-            );
-            if (!is_password_matched) {
-                return Err({ message: 'Wrong password' });
-            }
+    logger.info(`Judge ${data.name} created`);
 
-            const token = await jwt.sign({
-                id: account.id,
-            });
+    return ok(undefined);
+};
 
-            return Ok(token);
-        } catch (error) {
-            logger.error(error);
-            return Err({ message: 'Invalid login data' });
-        }
+export const get_all = (pool: Pool): ResultAsync<number[], string> =>
+    ResultAsync.fromPromise(query.get_all_judges(pool), (err) => {
+        logger.error(err);
+        return 'Failed to get all judges id';
+    }).map((judges) => judges.map((judge) => judge.id));
+
+export const login = async (data: LoginData, jwt: Jwt, pool: Pool) => {
+    const judge = await ResultAsync.fromPromise(
+        query.get_judge_by_username(pool, {
+            username: data.username,
+        }),
+        (err) => {
+            logger.error(err);
+            return `User with name ${data.username} does not exist`;
+        },
+    );
+    if (judge.isErr()) {
+        return err(judge.error);
+    }
+    if (judge.value === null) {
+        return err(`User with name ${data.username} does not exist`);
     }
 
-    public static async get_id(
-        token: string,
-        jwt: Jwt,
-        pool: Pool,
-    ): Promise<Maybe<number>> {
-        try {
-            const verify = await jwt.verify(token);
-
-            if (verify === false) {
-                return nullable(null);
-            }
-
-            const judge = await query.get_judge(pool, {
-                id: verify.id as number,
-            });
-
-            return nullable(judge?.id);
-        } catch (error) {
-            return nullable(null);
-        }
+    const is_password_identical = compare_password(
+        data.password,
+        judge.value.password,
+    );
+    if (!is_password_identical) {
+        return err('Wrong password');
     }
-}
+
+    return await ResultAsync.fromPromise(
+        jwt.sign({
+            id: judge.value.id,
+        }),
+        (err) => {
+            logger.error(err);
+            return 'Failed to generate token';
+        },
+    );
+};
+
+export const get = async (
+    token: string,
+    jwt: Jwt,
+    pool: Pool,
+): Promise<Result<number | undefined, string>> => {
+    const verify = await ResultAsync.fromPromise(jwt.verify(token), (e) => {
+        logger.error(e);
+        return 'Failed to verify token';
+    });
+    if (verify.isErr()) {
+        return err(verify.error);
+    }
+    if (verify.value === false) {
+        return ok(undefined);
+    }
+
+    const judge = await ResultAsync.fromPromise(
+        query.get_judge(pool, {
+            id: verify.value.id as number,
+        }),
+        (e) => {
+            logger.error(e);
+            return 'Failed to get judge';
+        },
+    );
+    if (judge.isErr()) {
+        return err(judge.error);
+    }
+
+    return ok(judge.value?.id);
+};
+
+export const get_overview = (
+    judge_id: number,
+    pool: Pool,
+): ResultAsync<Overview[], string> =>
+    ResultAsync.fromPromise(
+        query.get_judge_overview(pool, {
+            id: judge_id,
+        }),
+        (err) => {
+            logger.error(err);
+            return 'Failed to get judges overview';
+        },
+    );
