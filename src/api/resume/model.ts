@@ -25,6 +25,10 @@ export const ResumeModel = new Elysia().model({
         score: t.Number(),
         feedback: t.String(),
     }),
+    'resume.assign-data': t.Object({
+        resume_id: t.Number(),
+        judge_id: t.Number(),
+    }),
 });
 
 export type Resume = ModelType<(typeof ResumeModel.models)['resume.resume']>;
@@ -33,4 +37,7 @@ export type ResumeMetadata = ModelType<
 >;
 export type Feedback = ModelType<
     (typeof ResumeModel.models)['resume.feedback']
+>;
+export type AssignData = ModelType<
+    (typeof ResumeModel.models)['resume.assign-data']
 >;

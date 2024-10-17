@@ -1,51 +1,64 @@
 import { t } from 'elysia';
-import { UnapprovedResume, ResumeModel } from './model';
-import { ResumeService } from './service';
+import { ResumeModel } from './model';
+import * as ResumeService from './service';
 import { App } from '..';
 import { ChangePrefix } from '../util';
-import { JudgeService } from '../judge/service';
-import { ApiError, ApiErrorModel } from '../error';
+import * as JudgeService from '../judge/service';
 
 export const resume = (app: ChangePrefix<App, '/resume'>) => {
     app.use(ResumeModel)
-        .decorate({
-            resume_service: new ResumeService(),
-        })
         .get(
-            '/admin/get-unapproved',
-            async ({ resume_service, store, error }) => {
-                const resume_err = await resume_service.get_unapproved_resume(
-                    store.db,
-                );
-                if (resume_err.isErr()) {
-                    return error('Bad Request', resume_err.value() as ApiError);
+            '/get-all',
+            async ({ store, error }) => {
+                const resumes = await ResumeService.get_all(store.db);
+                if (resumes.isErr()) {
+                    return error('Bad Request', resumes.error);
                 }
-                const resume = resume_err.value() as UnapprovedResume;
 
-                return resume;
+                return resumes.value;
             },
             {
-                response: {
-                    200: 'resume.unapproved-resume',
-                    400: ApiErrorModel,
-                },
                 detail: {
-                    description: 'Get a resume pdf',
+                    description: 'Get all resumes info',
                     tags: ['Resume'],
                 },
             },
         )
         .post(
-            '/admin/approve',
-            async ({ body, resume_service, store }) => {
-                resume_service.approve_resume(body.id, store.db);
+            '/assign',
+            async ({ body, store, error }) => {
+                const e = await ResumeService.assign(body, store.db);
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
+            },
+            {
+                body: 'resume.assign-data',
+                detail: {
+                    description:
+                        'Assign a resume along with its history to a judge',
+                    tags: ['Resume'],
+                },
+            },
+        )
+        .post(
+            '/assign',
+            async ({ body, store, error }) => {
+                const e = await ResumeService.approve_feedback(
+                    body.resume_id,
+                    store.db,
+                );
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
             },
             {
                 body: t.Object({
-                    id: t.Number(),
+                    resume_id: t.Number(),
                 }),
                 detail: {
-                    description: 'Approve a resume pdf',
+                    description:
+                        'Assign a resume along with its history to a judge',
                     tags: ['Resume'],
                 },
             },
@@ -54,31 +67,32 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
             if (cookie.token.value === undefined)
                 return { judge_id: undefined };
 
-            return {
-                judge_id: (
-                    await JudgeService.get_id(cookie.token.value, jwt, store.db)
-                ).value(),
-            };
+            const judge_id = await JudgeService.get(
+                cookie.token.value,
+                jwt,
+                store.db,
+            );
+            return { judge_id: judge_id.unwrapOr(undefined) };
         })
         .onBeforeHandle(({ judge_id, error }) => {
             if (judge_id === undefined) {
                 return error('Unauthorized', 'Invalid access token');
             }
         })
+        .derive(({ judge_id }) => {
+            return { judge_id: judge_id! };
+        })
         .get(
             '/',
-            async ({ resume_service, store, error }) => {
-                return (await resume_service.get_resume(store.db))
-                    .mapErr((e) => {
-                        return error('Bad Request', e);
-                    })
-                    .value();
+            async ({ judge_id, store, error }) => {
+                const resumes = await ResumeService.get(judge_id, store.db);
+                if (resumes.isErr()) {
+                    return error('Bad Request', resumes.error);
+                }
+
+                return resumes.value;
             },
             {
-                response: {
-                    200: 'resume.resume',
-                    400: ApiErrorModel,
-                },
                 detail: {
                     description: 'Get a resume',
                     tags: ['Resume'],
@@ -87,26 +101,14 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
         )
         .post(
             '/feedback',
-            async ({ body, judge_id, resume_service, store, error }) => {
-                return (
-                    await resume_service.add_feedback(
-                        judge_id!,
-                        {
-                            id: body.id,
-                            feedback: body.feedback,
-                        },
-                        store.db,
-                    )
-                )
-                    .mapErr((e) => error('Bad Request', e))
-                    .value();
+            async ({ body, store, error }) => {
+                const e = await ResumeService.feedback(body, store.db);
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
             },
             {
                 body: 'resume.feedback',
-                response: {
-                    200: t.Void(),
-                    400: ApiErrorModel,
-                },
                 detail: {
                     description: 'Send a feedback',
                     tags: ['Resume'],
