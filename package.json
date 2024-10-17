@@ -20,10 +20,10 @@
     "imap-simple": "^5.1.0",
     "kysely": "^0.27.4",
     "mailparser": "^3.7.1",
+    "neverthrow": "^8.0.0",
     "node-imap": "^0.9.6",
     "nodemailer": "^6.9.15",
     "pg": "^8.13.0",
-    "pratica": "^2.3.0",
     "tslog": "^4.9.3"
   },
   "devDependencies": {
