@@ -2,6 +2,7 @@ import { google } from 'googleapis';
 import path from 'path';
 import fs from 'fs';
 import { logger } from '../logger';
+import { errAsync, okAsync, ResultAsync } from 'neverthrow';
 
 const auth = new google.auth.GoogleAuth({
     keyFile: process.env.TOKEN_PATH!,
@@ -10,16 +11,16 @@ const auth = new google.auth.GoogleAuth({
 
 const drive = google.drive({ version: 'v3', auth });
 
-export const upload_file = async (
+export const upload_file = (
     file_path: string,
     file_type: string,
-    parent_dir_id: string | null,
-): Promise<string> => {
+    parents: string[] | null,
+): ResultAsync<string, string> => {
     logger.info(`Uploading ${file_path}`);
     const file_name = path.basename(file_path);
     const file_metadata = {
         name: file_name,
-        parents: parent_dir_id === null?,
+        parents,
     };
     const media = {
         mimeType: file_type,
@@ -27,16 +28,19 @@ export const upload_file = async (
     };
     logger.info(`MEDIA: ${media.body}`);
 
-    const file = await drive.files.create({
-        requestBody: file_metadata,
-        media: media,
-        fields: 'id',
-    });
-
-    if (!file.data.id) {
-        logger.error(`Failed to upload file ${file_path}`);
-        return Err('Failed to upload file');
-    }
-
-    return Ok(file.data.id);
+    return ResultAsync.fromPromise(
+        drive.files.create({
+            requestBody: file_metadata,
+            media: media,
+            fields: 'id',
+        }),
+        (err) => {
+            logger.error(err);
+            return `Failed to upload file ${file_path}`;
+        },
+    ).andThen((file) =>
+        typeof file.data.id == 'string'
+            ? okAsync(file.data.id)
+            : errAsync(`Failed to upload file ${file_path}`),
+    );
 };
