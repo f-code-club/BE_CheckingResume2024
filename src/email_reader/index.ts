@@ -4,68 +4,61 @@ import * as query from '../database/query_sql';
 import { pool } from '../database';
 import { logger } from '../logger';
 import path from 'path';
+import { err, errAsync, ok, okAsync, Result, ResultAsync } from 'neverthrow';
 
 let last_known_uid = ((await query.get_last_resume_id(pool))?.max ||
     0) as number;
 
-const process_message = async (message: imaps.Message) => {
+const process_message = async (
+    message: imaps.Message,
+): Promise<Result<void, string>> => {
     const header = message.parts.filter(function (part) {
         return part.which === 'HEADER';
     })[0].body;
-
     const email = (header.from[0] as string).split('<')[1].split('>')[0];
     const subject = header.subject[0] as string;
     const date = message.attributes.date;
 
-    let content = null;
-    let pdf_content = null;
-
     const parts = imaps.getParts(message.attributes.struct!);
-    for (const part of parts) {
-        if (content !== null && pdf_content !== null) {
-            break;
-        }
-
-        if (content === null && part.subtype == 'html') {
-            content = await util.email.imap_connection.getPartData(
-                message,
-                part,
-            );
-        }
-        if (
-            pdf_content === null &&
+    let content_part = parts.find((part) => part.subtype === 'html');
+    let pdf_part = parts.find(
+        (part) =>
             part.disposition &&
             part.disposition.type === 'ATTACHMENT' &&
-            path.extname(part.disposition.params.filename) === '.pdf'
-        ) {
-            pdf_content = await util.email.imap_connection.getPartData(
-                message,
-                part,
-            );
-        }
+            path.extname(part.disposition.params.filename) === '.pdf',
+    );
+    if (content_part === undefined || pdf_part === undefined) {
+        return err('Invalid mail format');
     }
 
-    if (content === null || pdf_content === null) {
-        logger.info('Invalid mail format');
-        return;
+    const contents = await ResultAsync.combineWithAllErrors(
+        [content_part, pdf_part].map((part) =>
+            ResultAsync.fromPromise(
+                util.email.imap_connection.getPartData(message, content_part),
+                (err) => {
+                    logger.error(err);
+                    return `Failed to get data for part ${part}`;
+                },
+            ),
+        ),
+    );
+    if (contents.isErr()) {
+        return err(contents.error.join('\n'));
     }
+
+    const [content, pdf] = contents.value;
 
     const pdf_file_path = `${email}_${date.toISOString()}.pdf`;
-    await Bun.write(pdf_file_path, pdf_content);
-    logger.info(`${pdf_file_path} is written!`);
+    await Bun.write(pdf_file_path, pdf);
+    logger.info(`${pdf_file_path} is written`);
 
-    logger.info(content);
-
-    logger.info(`Uploading ${pdf_file_path} to drive`);
     const file_id = await util.drive.upload_file(
         pdf_file_path,
         'application/pdf',
-        process.env.RESUME_DIR_ID!,
+        [process.env.RESUME_DIR_ID!],
     );
-
-    if (!file_id) {
-        logger.error('Cannot get file id from google drive');
-        throw new Error('Generate file id is failed');
+    if (file_id.isErr()) {
+        return err(file_id.error);
     }
 
     if (message.attributes.uid > last_known_uid) {
@@ -78,22 +71,23 @@ const process_message = async (message: imaps.Message) => {
         })
     )?.id;
     if (candidate_id === undefined) {
-        logger.warn('Received resume from unknown email');
-        return;
+        return err('Received resume from unknown email');
     }
 
     query.create_resume(pool, {
         id: message.attributes.uid,
         candidateId: candidate_id,
-        pdfPath: file_id,
+        pdfPath: file_id.value,
         createdAt: date,
         content,
         subject,
     });
     logger.info('Written resume data to database');
+
+    return ok(undefined);
 };
 
-const main = async () => {
+const main = () => {
     var criterias = [
         ['UID', `${last_known_uid + 1}:*`],
         ['HEADER', 'SUBJECT', 'Resumé'],
@@ -103,19 +97,32 @@ const main = async () => {
         struct: true,
     };
 
-    const messages = await util.email.fetch(criterias, options);
+    const messages = util.email.fetch(criterias, options);
 
-    if (messages.length === 0) {
-        logger.info('No new message');
-        return;
-    }
+    return messages.andThen((messages) => {
+        if (messages.length === 0) {
+            logger.info('No new message');
+        }
 
-    const tasks = messages.map(process_message);
-
-    await Promise.allSettled(tasks);
+        const tasks = messages.map((message) => {
+            return ResultAsync.fromSafePromise(
+                process_message(message),
+            ).andThen((v) => {
+                if (v.isOk()) return okAsync(v.value);
+                else return errAsync(v.error);
+            });
+        });
+        return ResultAsync.combineWithAllErrors(tasks).mapErr((errors) =>
+            errors.join('\n'),
+        );
+    });
 };
 
 while (true) {
-    await main();
+    const error = await main();
+    if (error.isErr()) {
+        logger.error(error.error);
+    }
+
     await Bun.sleep(5000);
 }

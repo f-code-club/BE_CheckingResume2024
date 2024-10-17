@@ -36,23 +36,15 @@ export const fetch = (
     ResultAsync.fromPromise(imap_connection.openBox('INBOX'), (err) => {
         logger.error(err);
         return 'Failed to open email inbox';
-    })
-        .andThen(() =>
-            ResultAsync.fromPromise(
-                imap_connection.search(criterias, options),
-                (err) => {
-                    logger.error(err);
-                    return 'Failed to search inbox';
-                },
-            ),
-        )
-        .map((messages) => {
-            if (messages.length === 0) {
-                logger.info('No new email');
-            }
-
-            return messages;
-        });
+    }).andThen(() =>
+        ResultAsync.fromPromise(
+            imap_connection.search(criterias, options),
+            (err) => {
+                logger.error(err);
+                return 'Failed to search inbox';
+            },
+        ),
+    );
 
 export const send = (
     to: string,
