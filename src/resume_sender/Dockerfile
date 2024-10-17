@@ -24,4 +24,4 @@ COPY --from=prerelease /usr/src/app/src/ ./src/
 COPY --from=prerelease /usr/src/app/package.json .
 
 # run the app
-ENTRYPOINT [ "bun", "run", "src/mail_sender/index.ts" ]
+ENTRYPOINT [ "bun", "run", "src/resume_sender/index.ts" ]
