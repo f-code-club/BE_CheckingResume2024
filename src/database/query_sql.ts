@@ -29,6 +29,26 @@ export async function create_judge(client: Client, args: create_judgeArgs): Prom
     });
 }
 
+export const get_all_judgesQuery = `-- name: get_all_judges :many
+SELECT id FROM judges`;
+
+export interface get_all_judgesRow {
+    id: number;
+}
+
+export async function get_all_judges(client: Client): Promise<get_all_judgesRow[]> {
+    const result = await client.query({
+        text: get_all_judgesQuery,
+        values: [],
+        rowMode: "array"
+    });
+    return result.rows.map(row => {
+        return {
+            id: row[0]
+        };
+    });
+}
+
 export const get_judgeQuery = `-- name: get_judge :one
 SELECT id, username, password
 FROM judges
@@ -216,7 +236,7 @@ export interface get_resumesRow {
     subject: string;
     content: string;
     pdfPath: string;
-    state: string | null;
+    state: string;
 }
 
 export async function get_resumes(client: Client, args: get_resumesArgs): Promise<get_resumesRow[]> {
@@ -267,8 +287,8 @@ SELECT
     content,
     pdf_path,
     state,
-    candidates.email,
-    judges.name
+    candidates.email as candidate_email,
+    judges.name as judge_name
 FROM resumes
 INNER JOIN candidates ON candidates.id = candidate_id
 LEFT JOIN judges ON judges.id = candidates.judge_id`;
@@ -278,9 +298,9 @@ export interface get_all_resumesRow {
     subject: string;
     content: string;
     pdfPath: string;
-    state: string | null;
-    email: string;
-    name: string | null;
+    state: string;
+    candidateEmail: string;
+    judgeName: string | null;
 }
 
 export async function get_all_resumes(client: Client): Promise<get_all_resumesRow[]> {
@@ -296,8 +316,8 @@ export async function get_all_resumes(client: Client): Promise<get_all_resumesRo
             content: row[2],
             pdfPath: row[3],
             state: row[4],
-            email: row[5],
-            name: row[6]
+            candidateEmail: row[5],
+            judgeName: row[6]
         };
     });
 }
@@ -305,8 +325,7 @@ export async function get_all_resumes(client: Client): Promise<get_all_resumesRo
 export const assign_resumesQuery = `-- name: assign_resumes :exec
 UPDATE candidates
 SET judge_id = $2
-FROM resumes
-WHERE resumes.id = $1`;
+WHERE candidates.id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1)`;
 
 export interface assign_resumesArgs {
     id: number;
@@ -321,7 +340,24 @@ export async function assign_resumes(client: Client, args: assign_resumesArgs): 
     });
 }
 
-export const get_judge_resumesQuery = `-- name: get_judge_resumes :many
+export const change_assigned_resumes_stateQuery = `-- name: change_assigned_resumes_state :exec
+UPDATE resumes
+SET state = 'pending'
+WHERE candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1)`;
+
+export interface change_assigned_resumes_stateArgs {
+    id: number;
+}
+
+export async function change_assigned_resumes_state(client: Client, args: change_assigned_resumes_stateArgs): Promise<void> {
+    await client.query({
+        text: change_assigned_resumes_stateQuery,
+        values: [args.id],
+        rowMode: "array"
+    });
+}
+
+export const get_judge_overviewQuery = `-- name: get_judge_overview :many
 select 
     resumes.id,
     resumes.subject,
@@ -330,23 +366,23 @@ select
 from resumes
 inner join candidates on candidates.id = candidate_id
 inner join judges on judges.judge_id = candidates.judge_id
-where judges.username = $1`;
+where judges.id = $1`;
 
-export interface get_judge_resumesArgs {
-    username: string;
+export interface get_judge_overviewArgs {
+    id: number;
 }
 
-export interface get_judge_resumesRow {
+export interface get_judge_overviewRow {
     id: number;
     subject: string;
-    state: string | null;
+    state: string;
     email: string;
 }
 
-export async function get_judge_resumes(client: Client, args: get_judge_resumesArgs): Promise<get_judge_resumesRow[]> {
+export async function get_judge_overview(client: Client, args: get_judge_overviewArgs): Promise<get_judge_overviewRow[]> {
     const result = await client.query({
-        text: get_judge_resumesQuery,
-        values: [args.username],
+        text: get_judge_overviewQuery,
+        values: [args.id],
         rowMode: "array"
     });
     return result.rows.map(row => {
@@ -359,19 +395,19 @@ export async function get_judge_resumes(client: Client, args: get_judge_resumesA
     });
 }
 
-export const unassign_resumesQuery = `-- name: unassign_resumes :exec
-UPDATE candidates
-SET judge_id = NULL
+export const approve_feedbackQuery = `-- name: approve_feedback :exec
+UPDATE resumes
+SET state = 'approved'
 FROM resumes
 WHERE resumes.id = $1`;
 
-export interface unassign_resumesArgs {
+export interface approve_feedbackArgs {
     id: number;
 }
 
-export async function unassign_resumes(client: Client, args: unassign_resumesArgs): Promise<void> {
+export async function approve_feedback(client: Client, args: approve_feedbackArgs): Promise<void> {
     await client.query({
-        text: unassign_resumesQuery,
+        text: approve_feedbackQuery,
         values: [args.id],
         rowMode: "array"
     });

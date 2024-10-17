@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS resumes(
     subject text NOT NULL,
     content text NOT NULL,
     pdf_path character varying(64) NOT NULL,
-    state resume_state DEFAULT 'unassigned',
+    state resume_state DEFAULT 'unassigned' NOT NULL,
     created_at date DEFAULT now() NOT NULL,
 
     score int DEFAULT NULL,
