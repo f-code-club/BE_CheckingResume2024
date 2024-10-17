@@ -9,6 +9,9 @@ INSERT INTO judges (
     $3
 );
 
+-- name: get_all_judges :many
+SELECT id FROM judges;
+
 -- name: get_judge :one
 SELECT id, username, password
 FROM judges
@@ -75,8 +78,8 @@ SELECT
     content,
     pdf_path,
     state,
-    candidates.email,
-    judges.name
+    candidates.email as candidate_email,
+    judges.name as judge_name
 FROM resumes
 INNER JOIN candidates ON candidates.id = candidate_id
 LEFT JOIN judges ON judges.id = candidates.judge_id;
@@ -84,10 +87,14 @@ LEFT JOIN judges ON judges.id = candidates.judge_id;
 -- name: assign_resumes :exec
 UPDATE candidates
 SET judge_id = $2
-FROM resumes
-WHERE resumes.id = $1;
+WHERE candidates.id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1);
 
--- name: get_judge_resumes :many
+-- name: change_assigned_resumes_state :exec
+UPDATE resumes
+SET state = 'pending'
+WHERE candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1);
+
+-- name: get_judge_overview :many
 select 
     resumes.id,
     resumes.subject,
@@ -96,11 +103,11 @@ select
 from resumes
 inner join candidates on candidates.id = candidate_id
 inner join judges on judges.judge_id = candidates.judge_id
-where judges.username = $1;
+where judges.id = $1;
 
--- name: unassign_resumes :exec
-UPDATE candidates
-SET judge_id = NULL
+-- name: approve_feedback :exec
+UPDATE resumes
+SET state = 'approved'
 FROM resumes
 WHERE resumes.id = $1;
 

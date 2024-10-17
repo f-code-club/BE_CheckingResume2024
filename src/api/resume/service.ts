@@ -1,93 +1,119 @@
-import { Err, Ok, Result } from 'pratica';
-import { Resume, Feedback, UnapprovedResume } from './model';
-import { ApiError } from '../error';
+import { Feedback, Resume, ResumeMetadata } from './model';
 import { logger } from '../../logger';
 import { Pool } from 'pg';
 import * as query from '../../database/query_sql';
-import * as drive from '../util/drive';
+import { ResultAsync } from 'neverthrow';
+import * as util from '../../util';
 
-export class ResumeService {
-    private resume_infos: query.get_new_resumesRow[] = [];
+export const get = (
+    judge_id: number,
+    pool: Pool,
+): ResultAsync<Resume[], string> =>
+    ResultAsync.fromPromise(
+        query.get_resumes(pool, {
+            judgeId: judge_id,
+        }),
+        (err) => {
+            logger.error(err);
+            return 'Failed to get resumes';
+        },
+    ).andThen((resumes) => {
+        const tasks = resumes.map((resume) =>
+            util.drive.get(resume.pdfPath).map((pdf) => ({
+                id: resume.id,
+                subject: resume.subject,
+                content: resume.content,
+                pdf,
+                state: resume.state,
+            })),
+        );
+        return ResultAsync.combineWithAllErrors(tasks).mapErr((errors) =>
+            errors.join('\n'),
+        );
+    });
 
-    private async load_all_resume(pool: Pool): Promise<Result<void, ApiError>> {
-        try {
-            this.resume_infos = await query.get_new_resumes(pool);
-            logger.info(`Loaded ${this.resume_infos.length} resumes`);
-        } catch (error) {
-            logger.error(error);
-            return Err({
-                message: 'Failed to load resume from database',
-            });
-        }
+export const feedback = (
+    feedback: Feedback,
+    pool: Pool,
+): ResultAsync<void, string> =>
+    ResultAsync.fromPromise(query.feedback_resume(pool, feedback), (err) => {
+        logger.error(err);
+        return `Failed to feedback resume with id ${feedback.id}`;
+    });
 
-        return Ok();
-    }
+export const get_all = (pool: Pool): ResultAsync<ResumeMetadata[], string> =>
+    ResultAsync.fromPromise(query.get_all_resumes(pool), (err) => {
+        logger.error(err);
+        return 'Failed to get all resumes';
+    }).map((raws) =>
+        raws.map((raw) => ({
+            id: raw.id,
+            subject: raw.subject,
+            content: raw.content,
+            pdf_path: raw.pdfPath,
+            state: raw.state,
+            candidate_email: raw.candidateEmail,
+            judge_name: raw.judgeName,
+        })),
+    );
 
-    public async get_resume(pool: Pool): Promise<Result<Resume, ApiError>> {
-        if (this.resume_infos.length === 0) {
-            const load_result = await this.load_all_resume(pool);
-            if (load_result.isErr()) {
-                return Err(load_result.value() as ApiError);
-            }
-        }
-
-        const resume_info = this.resume_infos.pop();
-        if (resume_info === undefined) {
-            return Err({ message: 'All resumes have been processed' });
-        }
-
-        return Ok({
-            id: resume_info.id,
-            data: await drive.get_by_path(resume_info.path),
-        });
-    }
-
-    public async get_unapproved_resume(
-        pool: Pool,
-    ): Promise<Result<UnapprovedResume, ApiError>> {
-        const resume = await query.get_unapproved_resume(pool);
-        if (resume === null) {
-            return Err({ message: 'No pending resumes' });
-        }
-
-        return Ok({
-            id: resume.id,
-            data: await drive.get_by_path(resume.path),
-            judge_name: resume.judgeName,
-            feedback: resume.feedback!,
-        });
-    }
-
-    public async approve_resume(id: number, pool: Pool): Promise<void> {
-        await query.approve_resume(pool, {
-            id: id,
-        });
-    }
-
-    public async add_feedback(
-        judge_id: number,
-        feedback: Feedback,
-        pool: Pool,
-    ): Promise<Result<void, ApiError>> {
-        try {
-            const row = await query.add_feedback(pool, {
-                id: feedback.id,
-                feedback: feedback.feedback,
+export const assign = (
+    resume_id: number,
+    judge_id: number,
+    pool: Pool,
+): ResultAsync<void, string> => {
+    pool.query('BEGIN');
+    const tasks = [
+        ResultAsync.fromPromise(
+            query.assign_resumes(pool, {
+                id: resume_id,
                 judgeId: judge_id,
-            });
+            }),
+            (err) => err,
+        ),
 
-            if (row === null) {
-                return Err({
-                    message: 'Resume not found or already has feedback',
-                });
-            }
-        } catch (error) {
-            logger.error(error);
-            return Err({
-                message: 'Database failed',
-            });
-        }
+        ResultAsync.fromPromise(
+            query.change_assigned_resumes_state(pool, {
+                id: resume_id,
+            }),
+            (err) => err,
+        ),
+    ];
+    pool.query('COMMIT');
 
-        return Ok();
-    }
-}
+    return ResultAsync.combineWithAllErrors(tasks)
+        .mapErr((errors) => {
+            logger.error(errors);
+            pool.query('ROLLBACK');
+            return `Failed to assign resume with id ${resume_id} to judge ${judge_id}`;
+        })
+        .map(() => undefined);
+};
+
+export const approve_feedback = (
+    resume_id: number,
+    pool: Pool,
+): ResultAsync<void, string> =>
+    ResultAsync.fromPromise(
+        query.approve_feedback(pool, {
+            id: resume_id,
+        }),
+        (err) => {
+            logger.error(err);
+            return 'Failed to approve feedback';
+        },
+    );
+
+export const archive = (
+    resume_id: number,
+    pool: Pool,
+): ResultAsync<void, string> =>
+    ResultAsync.fromPromise(
+        query.archive_resume(pool, {
+            id: resume_id,
+        }),
+        (err) => {
+            logger.error(err);
+            return 'Failed to archive resume';
+        },
+    );
