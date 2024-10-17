@@ -1,4 +1,4 @@
-import { Feedback, Resume, ResumeMetadata } from './model';
+import { AssignData, Feedback, Resume, ResumeMetadata } from './model';
 import { logger } from '../../logger';
 import { Pool } from 'pg';
 import * as query from '../../database/query_sql';
@@ -32,6 +32,7 @@ export const get = (
         );
     });
 
+// TODO: add judge_id check
 export const feedback = (
     feedback: Feedback,
     pool: Pool,
@@ -58,8 +59,7 @@ export const get_all = (pool: Pool): ResultAsync<ResumeMetadata[], string> =>
     );
 
 export const assign = (
-    resume_id: number,
-    judge_id: number,
+    { resume_id, judge_id }: AssignData,
     pool: Pool,
 ): ResultAsync<void, string> => {
     pool.query('BEGIN');
@@ -101,19 +101,5 @@ export const approve_feedback = (
         (err) => {
             logger.error(err);
             return 'Failed to approve feedback';
-        },
-    );
-
-export const archive = (
-    resume_id: number,
-    pool: Pool,
-): ResultAsync<void, string> =>
-    ResultAsync.fromPromise(
-        query.archive_resume(pool, {
-            id: resume_id,
-        }),
-        (err) => {
-            logger.error(err);
-            return 'Failed to archive resume';
         },
     );

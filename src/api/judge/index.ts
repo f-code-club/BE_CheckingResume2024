@@ -1,19 +1,22 @@
 import { JudgeModel } from './model';
-import { JudgeService } from './service';
+import * as JudgeService from './service';
 import { App } from '..';
 import { ChangePrefix } from '../util';
+import { t } from 'elysia';
 
 export const judge = (app: ChangePrefix<App, '/judge'>) => {
     app.use(JudgeModel)
         .post(
             '/create',
             async ({ body, store, error }) => {
-                return (await JudgeService.create(body, store.db))
-                    .mapErr((e) => error('Bad Request', e))
-                    .value();
+                const token = await JudgeService.create(body, store.db);
+                if (token.isErr()) {
+                    return error('Unauthorized', token.error);
+                }
+                return token.value;
             },
             {
-                body: 'judge.create_data',
+                body: 'judge.create-data',
                 detail: {
                     description: 'Create a judge account',
                     tags: ['Judge'],
@@ -23,22 +26,61 @@ export const judge = (app: ChangePrefix<App, '/judge'>) => {
         .post(
             '/login',
             async ({ body, cookie, jwt, store, error }) => {
-                return (await JudgeService.login(body, jwt, store.db)).cata({
-                    Ok: (token) => {
-                        cookie.token.set({
-                            value: token,
-                            sameSite: 'lax',
-                            // httpOnly: true,
-                            secure: false
-                        })
-                    },
-                    Err: (e) => error('Bad Request', e),
+                const token = await JudgeService.login(body, jwt, store.db);
+                if (token.isErr()) {
+                    return error('Unauthorized', token.error);
+                }
+                cookie.token.set({
+                    value: token.value,
+                    sameSite: 'lax',
+                    // httpOnly: true,
+                    secure: false,
                 });
             },
             {
-                body: 'judge.login_data',
+                body: 'judge.login-data',
                 detail: {
                     description: 'Login and return a access token',
+                    tags: ['Judge'],
+                },
+            },
+        )
+        .get(
+            '/',
+            async ({ store, error }) => {
+                const ids = await JudgeService.get_all(store.db);
+                if (ids.isErr()) {
+                    return error('Bad Request', ids.error);
+                }
+
+                return ids.value;
+            },
+            {
+                detail: {
+                    description: 'Get all judges id',
+                    tags: ['Judge'],
+                },
+            },
+        )
+        .get(
+            '/:judge_id',
+            async ({ params, store, error }) => {
+                const overview = await JudgeService.get_overview(
+                    params.judge_id,
+                    store.db,
+                );
+                if (overview.isErr()) {
+                    return error('Bad Request', overview.error);
+                }
+
+                return overview.value;
+            },
+            {
+                params: t.Object({
+                    judge_id: t.Number(),
+                }),
+                detail: {
+                    description: 'Get all judges id',
                     tags: ['Judge'],
                 },
             },
