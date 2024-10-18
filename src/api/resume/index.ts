@@ -45,7 +45,7 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
             '/assign',
             async ({ body, store, error }) => {
                 const e = await ResumeService.approve_feedback(
-                    body.resume_id,
+                    body.resumeId,
                     store.db,
                 );
                 if (e.isErr()) {
@@ -54,7 +54,7 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
             },
             {
                 body: t.Object({
-                    resume_id: t.Number(),
+                    resumeId: t.Number(),
                 }),
                 detail: {
                     description:

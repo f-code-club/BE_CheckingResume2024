@@ -46,35 +46,25 @@ export const get_all = (pool: Pool): ResultAsync<ResumeMetadata[], string> =>
     ResultAsync.fromPromise(query.get_all_resumes(pool), (err) => {
         logger.error(err);
         return 'Failed to get all resumes';
-    }).map((raws) =>
-        raws.map((raw) => ({
-            id: raw.id,
-            subject: raw.subject,
-            content: raw.content,
-            pdf_path: raw.pdfPath,
-            state: raw.state,
-            candidate_email: raw.candidateEmail,
-            judge_name: raw.judgeName,
-        })),
-    );
+    });
 
 export const assign = (
-    { resume_id, judge_id }: AssignData,
+    { resumeId, judgeId }: AssignData,
     pool: Pool,
 ): ResultAsync<void, string> => {
     pool.query('BEGIN');
     const tasks = [
         ResultAsync.fromPromise(
             query.assign_resumes(pool, {
-                id: resume_id,
-                judgeId: judge_id,
+                id: resumeId,
+                judgeId: judgeId,
             }),
             (err) => err,
         ),
 
         ResultAsync.fromPromise(
             query.change_assigned_resumes_state(pool, {
-                id: resume_id,
+                id: resumeId,
             }),
             (err) => err,
         ),
@@ -85,7 +75,7 @@ export const assign = (
         .mapErr((errors) => {
             logger.error(errors);
             pool.query('ROLLBACK');
-            return `Failed to assign resume with id ${resume_id} to judge ${judge_id}`;
+            return `Failed to assign resume with id ${resumeId} to judge ${judgeId}`;
         })
         .map(() => undefined);
 };

@@ -15,10 +15,10 @@ export const ResumeModel = new Elysia().model({
         id: t.Number(),
         subject: t.String(),
         content: t.String(),
-        pdf_path: t.String(),
+        pdfPath: t.String(),
         state: t.String(),
-        candidate_email: t.String(),
-        judge_name: t.Nullable(t.String()),
+        candidateEmail: t.String(),
+        judgeName: t.Nullable(t.String()),
     }),
     'resume.feedback': t.Object({
         id: t.Number(),
@@ -26,8 +26,8 @@ export const ResumeModel = new Elysia().model({
         feedback: t.String(),
     }),
     'resume.assign-data': t.Object({
-        resume_id: t.Number(),
-        judge_id: t.Number(),
+        resumeId: t.Number(),
+        judgeId: t.Number(),
     }),
 });
 
