@@ -8,6 +8,29 @@ import * as JudgeService from '../judge/service';
 export const resume = (app: ChangePrefix<App, '/resume'>) => {
     app.use(ResumeModel)
         .get(
+            '/:id/pdf',
+            async ({ params, store, error }) => {
+                const pdf = await ResumeService.get_pdf(
+                    params.id,
+                    store.db,
+                );
+                if (pdf.isErr()) {
+                    return error('Bad Request', pdf.error);
+                }
+
+                return pdf.value;
+            },
+            {
+                params: t.Object({
+                    id: t.Number(),
+                }),
+                detail: {
+                    description: 'Get pdf content of a resume',
+                    tags: ['Resume'],
+                },
+            },
+        )
+        .get(
             '/get-all',
             async ({ store, error }) => {
                 const resumes = await ResumeService.get_all(store.db);

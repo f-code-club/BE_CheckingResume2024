@@ -220,6 +220,32 @@ export async function create_resume(client: Client, args: create_resumeArgs): Pr
     });
 }
 
+export const get_resume_pdf_pathQuery = `-- name: get_resume_pdf_path :one
+SELECT pdf_path FROM resumes WHERE id = $1`;
+
+export interface get_resume_pdf_pathArgs {
+    id: number;
+}
+
+export interface get_resume_pdf_pathRow {
+    pdfPath: string;
+}
+
+export async function get_resume_pdf_path(client: Client, args: get_resume_pdf_pathArgs): Promise<get_resume_pdf_pathRow | null> {
+    const result = await client.query({
+        text: get_resume_pdf_pathQuery,
+        values: [args.id],
+        rowMode: "array"
+    });
+    if (result.rows.length !== 1) {
+        return null;
+    }
+    const row = result.rows[0];
+    return {
+        pdfPath: row[0]
+    };
+}
+
 export const get_resumesQuery = `-- name: get_resumes :many
 SELECT resumes.id, subject, content, pdf_path, state
 FROM resumes

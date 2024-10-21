@@ -2,8 +2,27 @@ import { AssignData, Feedback, Resume, ResumeMetadata } from './model';
 import { logger } from '../../logger';
 import { Pool } from 'pg';
 import * as query from '../../database/query_sql';
-import { ResultAsync } from 'neverthrow';
+import { errAsync, ResultAsync } from 'neverthrow';
 import * as util from '../../util';
+
+export const get_pdf = (
+    resume_id: number,
+    pool: Pool
+): ResultAsync<string, string> => 
+    ResultAsync.fromPromise(
+        query.get_resume_pdf_path(pool, { id: resume_id }),
+
+        (err) => {
+            logger.error(err);
+            return 'Failed to get resumes';
+        },
+    ).andThen(resume => {
+        if(resume === null) {
+            return errAsync('No resume with given id');
+        }
+
+        return util.drive.get(resume.pdfPath);
+    })
 
 export const get = (
     judge_id: number,
