@@ -14,6 +14,7 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
+      - RESUME_DIR_ID=${RESUME_DIR_ID}
   mail_reader:
     build:
       context: .
@@ -27,6 +28,7 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
+      - RESUME_DIR_ID=${RESUME_DIR_ID}
   mail_sender:
     build:
       context: .
@@ -40,3 +42,4 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
+      - RESUME_DIR_ID=${RESUME_DIR_ID}
