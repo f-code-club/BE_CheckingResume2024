@@ -10,7 +10,7 @@ INSERT INTO judges (
 );
 
 -- name: get_all_judges :many
-SELECT id FROM judges;
+SELECT id, name FROM judges;
 
 -- name: get_judge :one
 SELECT id, username, password

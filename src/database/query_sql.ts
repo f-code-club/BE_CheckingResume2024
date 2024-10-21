@@ -30,10 +30,11 @@ export async function create_judge(client: Client, args: create_judgeArgs): Prom
 }
 
 export const get_all_judgesQuery = `-- name: get_all_judges :many
-SELECT id FROM judges`;
+SELECT id, name FROM judges`;
 
 export interface get_all_judgesRow {
     id: number;
+    name: string;
 }
 
 export async function get_all_judges(client: Client): Promise<get_all_judgesRow[]> {
@@ -44,7 +45,8 @@ export async function get_all_judges(client: Client): Promise<get_all_judgesRow[
     });
     return result.rows.map(row => {
         return {
-            id: row[0]
+            id: row[0],
+            name: row[1]
         };
     });
 }

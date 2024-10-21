@@ -1,4 +1,4 @@
-import { CreateData, LoginData, Overview } from './model';
+import { CreateData, JudgeInfo, LoginData, Overview } from './model';
 import bcrypt from 'bcrypt';
 import { logger } from '../../logger';
 import { Jwt } from '..';
@@ -53,11 +53,11 @@ export const create = async (
     return ok(undefined);
 };
 
-export const get_all = (pool: Pool): ResultAsync<number[], string> =>
+export const get_all = (pool: Pool): ResultAsync<JudgeInfo[], string> =>
     ResultAsync.fromPromise(query.get_all_judges(pool), (err) => {
         logger.error(err);
         return 'Failed to get all judges id';
-    }).map((judges) => judges.map((judge) => judge.id));
+    })
 
 export const login = async (data: LoginData, jwt: Jwt, pool: Pool) => {
     const judge = await ResultAsync.fromPromise(

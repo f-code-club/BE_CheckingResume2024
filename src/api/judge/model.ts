@@ -2,6 +2,10 @@ import { Elysia, t } from 'elysia';
 import { ModelType } from '../util';
 
 export const JudgeModel = new Elysia().model({
+    'judge.info': t.Object({
+        id: t.Number(),
+        name: t.String(),
+    }),
     'judge.create-data': t.Object({
         username: t.String(),
         password: t.String(),
@@ -19,6 +23,9 @@ export const JudgeModel = new Elysia().model({
     }),
 });
 
+export type JudgeInfo = ModelType<
+    (typeof JudgeModel.models)['judge.info']
+>;
 export type CreateData = ModelType<
     (typeof JudgeModel.models)['judge.create-data']
 >;
