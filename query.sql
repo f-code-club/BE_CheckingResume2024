@@ -102,7 +102,7 @@ select
     candidates.email
 from resumes
 inner join candidates on candidates.id = candidate_id
-inner join judges on judges.judge_id = candidates.judge_id
+inner join judges on judges.id = candidates.judge_id
 where judges.id = $1;
 
 -- name: approve_feedback :exec
