@@ -41,28 +41,6 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
                 },
             },
         )
-        .post(
-            '/assign',
-            async ({ body, store, error }) => {
-                const e = await ResumeService.approve_feedback(
-                    body.resumeId,
-                    store.db,
-                );
-                if (e.isErr()) {
-                    return error('Bad Request', e.error);
-                }
-            },
-            {
-                body: t.Object({
-                    resumeId: t.Number(),
-                }),
-                detail: {
-                    description:
-                        'Assign a resume along with its history to a judge',
-                    tags: ['Resume'],
-                },
-            },
-        )
         .derive(async ({ jwt, cookie, store }) => {
             if (cookie.token.value === undefined)
                 return { judge_id: undefined };
