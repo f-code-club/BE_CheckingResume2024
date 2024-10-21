@@ -89,7 +89,8 @@ const process_message = async (
 
 const main = () => {
     var criterias = [
-        ['UID', `${last_known_uid + 1}:*`],
+        // HACK: use big number instead of *
+        ['UID', `${last_known_uid + 1}:1000000000`],
         ['HEADER', 'SUBJECT', 'Resumé'],
     ];
     var options = {
