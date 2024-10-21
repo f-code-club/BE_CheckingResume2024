@@ -14,10 +14,11 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
+      - RESUME_DIR_ID=${RESUME_DIR_ID}
   mail_reader:
     build:
       context: .
-      dockerfile: ./src/mail_reader/Dockerfile
+      dockerfile: ./src/resume_reader/Dockerfile
     environment:
       - TOKEN_PATH=${TOKEN_PATH}
       - HASH_ROUND=${HASH_ROUND}
@@ -27,10 +28,11 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
+      - RESUME_DIR_ID=${RESUME_DIR_ID}
   mail_sender:
     build:
       context: .
-      dockerfile: ./src/mail_sender/Dockerfile
+      dockerfile: ./src/resume_sender/Dockerfile
     environment:
       - TOKEN_PATH=${TOKEN_PATH}
       - HASH_ROUND=${HASH_ROUND}
@@ -40,3 +42,4 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
+      - RESUME_DIR_ID=${RESUME_DIR_ID}
