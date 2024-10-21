@@ -34,7 +34,7 @@ const process_message = async (
     const contents = await ResultAsync.combineWithAllErrors(
         [content_part, pdf_part].map((part) =>
             ResultAsync.fromPromise(
-                util.email.imap_connection.getPartData(message, content_part),
+                util.email.imap_connection.getPartData(message, part),
                 (err) => {
                     logger.error(err);
                     return `Failed to get data for part ${part}`;
