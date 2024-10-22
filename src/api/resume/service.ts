@@ -36,20 +36,7 @@ export const get = (
             logger.error(err);
             return 'Failed to get resumes';
         },
-    ).andThen((resumes) => {
-        const tasks = resumes.map((resume) =>
-            util.drive.get(resume.pdfPath).map((pdf) => ({
-                id: resume.id,
-                subject: resume.subject,
-                content: resume.content,
-                pdf,
-                state: resume.state,
-            })),
-        );
-        return ResultAsync.combineWithAllErrors(tasks).mapErr((errors) =>
-            errors.join('\n'),
-        );
-    });
+    );
 
 // TODO: add judge_id check
 export const feedback = (
