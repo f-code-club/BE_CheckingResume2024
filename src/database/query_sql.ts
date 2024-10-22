@@ -220,6 +220,35 @@ export async function create_resume(client: Client, args: create_resumeArgs): Pr
     });
 }
 
+export const count_resumesQuery = `-- name: count_resumes :one
+SELECT COUNT(id)
+FROM resumes
+INNER JOIN candidates ON candidates.id = resumes.candidate_id
+WHERE candidates.email = $1`;
+
+export interface count_resumesArgs {
+    email: string;
+}
+
+export interface count_resumesRow {
+    count: string;
+}
+
+export async function count_resumes(client: Client, args: count_resumesArgs): Promise<count_resumesRow | null> {
+    const result = await client.query({
+        text: count_resumesQuery,
+        values: [args.email],
+        rowMode: "array"
+    });
+    if (result.rows.length !== 1) {
+        return null;
+    }
+    const row = result.rows[0];
+    return {
+        count: row[0]
+    };
+}
+
 export const get_resume_pdf_pathQuery = `-- name: get_resume_pdf_path :one
 SELECT pdf_path FROM resumes WHERE id = $1`;
 

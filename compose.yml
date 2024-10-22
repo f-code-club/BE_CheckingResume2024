@@ -15,6 +15,7 @@ services:
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
+      - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
   mail_reader:
     build:
       context: .
@@ -29,6 +30,7 @@ services:
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
+      - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
   mail_sender:
     build:
       context: .
@@ -43,3 +45,4 @@ services:
       - EMAIL=${EMAIL}
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
+      - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
