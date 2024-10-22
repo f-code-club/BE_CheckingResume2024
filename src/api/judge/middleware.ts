@@ -1,5 +1,4 @@
 import { App } from '..';
-import { logger } from '../../logger';
 import * as JudgeService from './service';
 
 const get_judge_id = (app: App) =>

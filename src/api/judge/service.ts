@@ -126,6 +126,9 @@ export const get = async (
     if (verify.value === false) {
         return ok(undefined);
     }
+    if (verify.value !== null && verify.value.id === -1) {
+        return ok(-1);
+    }
 
     const judge = await ResultAsync.fromPromise(
         query.get_judge(pool, {

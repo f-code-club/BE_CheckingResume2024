@@ -7,7 +7,7 @@ export const ResumeModel = new Elysia().model({
             id: t.Number(),
             subject: t.String(),
             content: t.String(),
-            pdf: t.String(),
+            pdfPath: t.String(),
             state: t.String(),
         }),
     ),
