@@ -16,6 +16,8 @@ services:
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
   mail_reader:
     build:
       context: .
@@ -31,6 +33,8 @@ services:
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
   mail_sender:
     build:
       context: .
@@ -46,3 +50,5 @@ services:
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}

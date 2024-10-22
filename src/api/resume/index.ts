@@ -3,17 +3,16 @@ import { ResumeModel } from './model';
 import * as ResumeService from './service';
 import { App } from '..';
 import { ChangePrefix } from '../util';
-import * as JudgeService from '../judge/service';
+import { admin_guard, judge_guard } from '../judge/middleware';
 
-export const resume = (app: ChangePrefix<App, '/resume'>) => {
-    app.use(ResumeModel)
+const judge_apis = (app: ChangePrefix<App, '/resume'>) =>
+    app
+        .use(ResumeModel)
+        .use(judge_guard)
         .get(
             '/:id/pdf',
             async ({ params, store, error }) => {
-                const pdf = await ResumeService.get_pdf(
-                    params.id,
-                    store.db,
-                );
+                const pdf = await ResumeService.get_pdf(params.id, store.db);
                 if (pdf.isErr()) {
                     return error('Bad Request', pdf.error);
                 }
@@ -30,6 +29,44 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
                 },
             },
         )
+        .get(
+            '/',
+            async ({ judge_id, store, error }) => {
+                const resumes = await ResumeService.get(judge_id, store.db);
+                if (resumes.isErr()) {
+                    return error('Bad Request', resumes.error);
+                }
+
+                return resumes.value;
+            },
+            {
+                detail: {
+                    description: 'Get all resume of a judge',
+                    tags: ['Resume'],
+                },
+            },
+        )
+        .post(
+            '/feedback',
+            async ({ body, store, error }) => {
+                const e = await ResumeService.feedback(body, store.db);
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
+            },
+            {
+                body: 'resume.feedback',
+                detail: {
+                    description: 'Send a feedback',
+                    tags: ['Resume'],
+                },
+            },
+        );
+
+const admin_apis = (app: ChangePrefix<App, '/resume'>) =>
+    app
+        .use(ResumeModel)
+        .use(admin_guard)
         .get(
             '/get-all',
             async ({ store, error }) => {
@@ -63,59 +100,7 @@ export const resume = (app: ChangePrefix<App, '/resume'>) => {
                     tags: ['Resume'],
                 },
             },
-        )
-        .derive(async ({ jwt, cookie, store }) => {
-            if (cookie.token.value === undefined)
-                return { judge_id: undefined };
-
-            const judge_id = await JudgeService.get(
-                cookie.token.value,
-                jwt,
-                store.db,
-            );
-            return { judge_id: judge_id.unwrapOr(undefined) };
-        })
-        .onBeforeHandle(({ judge_id, error }) => {
-            if (judge_id === undefined) {
-                return error('Unauthorized', 'Invalid access token');
-            }
-        })
-        .derive(({ judge_id }) => {
-            return { judge_id: judge_id! };
-        })
-        .get(
-            '/',
-            async ({ judge_id, store, error }) => {
-                const resumes = await ResumeService.get(judge_id, store.db);
-                if (resumes.isErr()) {
-                    return error('Bad Request', resumes.error);
-                }
-
-                return resumes.value;
-            },
-            {
-                detail: {
-                    description: 'Get a resume',
-                    tags: ['Resume'],
-                },
-            },
-        )
-        .post(
-            '/feedback',
-            async ({ body, store, error }) => {
-                const e = await ResumeService.feedback(body, store.db);
-                if (e.isErr()) {
-                    return error('Bad Request', e.error);
-                }
-            },
-            {
-                body: 'resume.feedback',
-                detail: {
-                    description: 'Send a feedback',
-                    tags: ['Resume'],
-                },
-            },
         );
 
-    return app;
-};
+export const resume = (app: ChangePrefix<App, '/resume'>) =>
+    app.group('', admin_apis).group('', judge_apis);
