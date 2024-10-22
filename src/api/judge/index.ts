@@ -3,9 +3,12 @@ import * as JudgeService from './service';
 import { App } from '..';
 import { ChangePrefix } from '../util';
 import { t } from 'elysia';
+import { admin_guard } from './middleware';
 
-export const judge = (app: ChangePrefix<App, '/judge'>) => {
-    app.use(JudgeModel)
+const admin_apis = (app: ChangePrefix<App, '/judge'>) =>
+    app
+        .use(JudgeModel)
+        .use(admin_guard)
         .post(
             '/create',
             async ({ body, store, error }) => {
@@ -19,28 +22,6 @@ export const judge = (app: ChangePrefix<App, '/judge'>) => {
                 body: 'judge.create-data',
                 detail: {
                     description: 'Create a judge account',
-                    tags: ['Judge'],
-                },
-            },
-        )
-        .post(
-            '/login',
-            async ({ body, cookie, jwt, store, error }) => {
-                const token = await JudgeService.login(body, jwt, store.db);
-                if (token.isErr()) {
-                    return error('Unauthorized', token.error);
-                }
-                cookie.token.set({
-                    value: token.value,
-                    sameSite: 'lax',
-                    // httpOnly: true,
-                    secure: false,
-                });
-            },
-            {
-                body: 'judge.login-data',
-                detail: {
-                    description: 'Login and return a access token',
                     tags: ['Judge'],
                 },
             },
@@ -86,5 +67,29 @@ export const judge = (app: ChangePrefix<App, '/judge'>) => {
             },
         );
 
-    return app;
-};
+const judge_apis = (app: ChangePrefix<App, '/judge'>) =>
+    app.use(JudgeModel).post(
+        '/login',
+        async ({ body, cookie, jwt, store, error }) => {
+            const token = await JudgeService.login(body, jwt, store.db);
+            if (token.isErr()) {
+                return error('Unauthorized', token.error);
+            }
+            cookie.token.set({
+                value: token.value,
+                sameSite: 'lax',
+                // httpOnly: true,
+                secure: false,
+            });
+        },
+        {
+            body: 'judge.login-data',
+            detail: {
+                description: 'Login and return a access token',
+                tags: ['Judge'],
+            },
+        },
+    );
+
+export const judge = (app: ChangePrefix<App, '/judge'>) =>
+    app.group('', admin_apis).group('', judge_apis);

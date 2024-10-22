@@ -57,9 +57,25 @@ export const get_all = (pool: Pool): ResultAsync<JudgeInfo[], string> =>
     ResultAsync.fromPromise(query.get_all_judges(pool), (err) => {
         logger.error(err);
         return 'Failed to get all judges id';
-    })
+    });
 
 export const login = async (data: LoginData, jwt: Jwt, pool: Pool) => {
+    if (
+        data.username === process.env.ADMIN_USERNAME &&
+        data.password === process.env.ADMIN_PASSWORD
+    ) {
+        logger.info('Admin logged in');
+        return await ResultAsync.fromPromise(
+            jwt.sign({
+                id: -1,
+            }),
+            (err) => {
+                logger.error(err);
+                return 'Failed to generate token';
+            },
+        );
+    }
+
     const judge = await ResultAsync.fromPromise(
         query.get_judge_by_username(pool, {
             username: data.username,
@@ -140,3 +156,22 @@ export const get_overview = (
             return 'Failed to get judges overview';
         },
     );
+
+// HACK: use negative id for admin
+export const is_admin = async (
+    token: string,
+    jwt: Jwt,
+): Promise<Result<boolean, string>> => {
+    const verify = await ResultAsync.fromPromise(jwt.verify(token), (e) => {
+        logger.error(e);
+        return 'Failed to verify token';
+    });
+    if (verify.isErr()) {
+        return err(verify.error);
+    }
+    if (verify.value === false) {
+        return ok(false);
+    }
+
+    return ok(verify.value.id == '-1');
+};
