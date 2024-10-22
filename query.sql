@@ -52,6 +52,12 @@ INSERT INTO resumes(
     $6
 );
 
+-- name: count_resumes :one
+SELECT COUNT(id)
+FROM resumes
+INNER JOIN candidates ON candidates.id = resumes.candidate_id
+WHERE candidates.email = $1;
+
 -- name: get_resume_pdf_path :one
 SELECT pdf_path FROM resumes WHERE id = $1;
 
