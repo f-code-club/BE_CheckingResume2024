@@ -5,9 +5,18 @@ import { pool } from '../database';
 import { logger } from '../logger';
 import path from 'path';
 import { err, errAsync, ok, okAsync, Result, ResultAsync } from 'neverthrow';
+import SMTPTransport from 'nodemailer/lib/smtp-transport';
 
 let last_known_uid = ((await query.get_last_resume_id(pool))?.max ||
     0) as number;
+
+const reply_error_resume = (
+    to: string,
+    error_resume_date: Date,
+    error: string,
+): ResultAsync<SMTPTransport.SentMessageInfo, string> => 
+    util.email.send(to, `Reply to mail sent at date ${error_resume_date}`, `Error: ${error}`, "") 
+ 
 
 const process_message = async (
     message: imaps.Message,
@@ -18,6 +27,11 @@ const process_message = async (
     const email = (header.from[0] as string).split('<')[1].split('>')[0];
     const subject = header.subject[0] as string;
     const date = message.attributes.date;
+    const prev_submit_time = (await query.count_resumes(pool, { email }))?.count ?? 0;
+    if(prev_submit_time >= process.env.MAX_SUBMIT_TIME!) {
+        await reply_error_resume(email, date, 'You have reached max submit time');
+        return err('Reached max submit time');
+    }
 
     const parts = imaps.getParts(message.attributes.struct!);
     let content_part = parts.find((part) => part.subtype === 'html');
@@ -28,6 +42,7 @@ const process_message = async (
             path.extname(part.disposition.params.filename) === '.pdf',
     );
     if (content_part === undefined || pdf_part === undefined) {
+        await reply_error_resume(email, date, 'Email must one contain content and pdf');
         return err('Invalid mail format');
     }
 
