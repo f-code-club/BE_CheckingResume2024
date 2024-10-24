@@ -221,7 +221,7 @@ export async function create_resume(client: Client, args: create_resumeArgs): Pr
 }
 
 export const count_resumesQuery = `-- name: count_resumes :one
-SELECT COUNT(id)
+SELECT COUNT(resumes.id)
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 WHERE candidates.email = $1`;

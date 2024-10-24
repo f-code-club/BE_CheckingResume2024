@@ -53,7 +53,7 @@ INSERT INTO resumes(
 );
 
 -- name: count_resumes :one
-SELECT COUNT(id)
+SELECT COUNT(resumes.id)
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 WHERE candidates.email = $1;
