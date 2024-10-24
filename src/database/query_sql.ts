@@ -417,9 +417,9 @@ export async function change_assigned_resumes_state(client: Client, args: change
 export const get_judge_overviewQuery = `-- name: get_judge_overview :many
 select 
     resumes.id,
-    resumes.subject,
     resumes.state,
-    candidates.email
+    candidates.email,
+    resumes.content
 from resumes
 inner join candidates on candidates.id = candidate_id
 inner join judges on judges.id = candidates.judge_id
@@ -431,9 +431,9 @@ export interface get_judge_overviewArgs {
 
 export interface get_judge_overviewRow {
     id: number;
-    subject: string;
     state: string;
     email: string;
+    content: string;
 }
 
 export async function get_judge_overview(client: Client, args: get_judge_overviewArgs): Promise<get_judge_overviewRow[]> {
@@ -445,9 +445,9 @@ export async function get_judge_overview(client: Client, args: get_judge_overvie
     return result.rows.map(row => {
         return {
             id: row[0],
-            subject: row[1],
-            state: row[2],
-            email: row[3]
+            state: row[1],
+            email: row[2],
+            content: row[3]
         };
     });
 }

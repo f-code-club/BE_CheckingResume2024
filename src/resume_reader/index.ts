@@ -140,7 +140,7 @@ const main = async () => {
     if (messages.isErr()) return err(messages.error);
 
     const errors = [];
-    for (const message of messages.value) {
+    for (const message of messages.value.reverse()) {
         const error = await process_message(message);
         if (error.isErr()) {
             errors.push(error.error);

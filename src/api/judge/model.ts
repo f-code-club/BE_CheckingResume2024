@@ -17,21 +17,17 @@ export const JudgeModel = new Elysia().model({
     }),
     'judge.overview': t.Object({
         id: t.Number(),
-        subject: t.String(),
         state: t.String(),
         email: t.String(),
+        content: t.String(),
     }),
 });
 
-export type JudgeInfo = ModelType<
-    (typeof JudgeModel.models)['judge.info']
->;
+export type JudgeInfo = ModelType<(typeof JudgeModel.models)['judge.info']>;
 export type CreateData = ModelType<
     (typeof JudgeModel.models)['judge.create-data']
 >;
 export type LoginData = ModelType<
     (typeof JudgeModel.models)['judge.login-data']
 >;
-export type Overview = ModelType<
-    (typeof JudgeModel.models)['judge.overview']
->;
+export type Overview = ModelType<(typeof JudgeModel.models)['judge.overview']>;

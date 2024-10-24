@@ -106,9 +106,9 @@ WHERE candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1);
 -- name: get_judge_overview :many
 select 
     resumes.id,
-    resumes.subject,
     resumes.state,
-    candidates.email
+    candidates.email,
+    resumes.content
 from resumes
 inner join candidates on candidates.id = candidate_id
 inner join judges on judges.id = candidates.judge_id
