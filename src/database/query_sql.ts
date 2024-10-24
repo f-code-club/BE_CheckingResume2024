@@ -455,7 +455,6 @@ export async function get_judge_overview(client: Client, args: get_judge_overvie
 export const approve_feedbackQuery = `-- name: approve_feedback :exec
 UPDATE resumes
 SET state = 'approved'
-FROM resumes
 WHERE resumes.id = $1`;
 
 export interface approve_feedbackArgs {
@@ -473,10 +472,9 @@ export async function approve_feedback(client: Client, args: approve_feedbackArg
 export const reject_feedbackQuery = `-- name: reject_feedback :exec
 UPDATE resumes
 SET 
-    state = 'approved',
+    state = 'pending',
     feedback = NULL,
     score = NULL
-FROM resumes
 WHERE resumes.id = $1`;
 
 export interface reject_feedbackArgs {
