@@ -15,7 +15,6 @@ CREATE TABLE IF NOT EXISTS candidates(
 );
 
 CREATE TYPE resume_state AS ENUM (
-    'unassigned',
     'pending',
     'finished',
     'approved',
@@ -28,7 +27,7 @@ CREATE TABLE IF NOT EXISTS resumes(
     subject text NOT NULL,
     content text NOT NULL,
     pdf_path character varying(64) NOT NULL,
-    state resume_state DEFAULT 'unassigned' NOT NULL,
+    state resume_state DEFAULT 'pending' NOT NULL,
     created_at date DEFAULT now() NOT NULL,
 
     score int DEFAULT NULL,
