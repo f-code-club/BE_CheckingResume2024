@@ -120,6 +120,15 @@ SET state = 'approved'
 FROM resumes
 WHERE resumes.id = $1;
 
+-- name: reject_feedback :exec
+UPDATE resumes
+SET 
+    state = 'approved',
+    feedback = NULL,
+    score = NULL
+FROM resumes
+WHERE resumes.id = $1;
+
 -- name: get_approved_feedbacks :many
 SELECT 
     resumes.id,

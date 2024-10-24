@@ -470,6 +470,27 @@ export async function approve_feedback(client: Client, args: approve_feedbackArg
     });
 }
 
+export const reject_feedbackQuery = `-- name: reject_feedback :exec
+UPDATE resumes
+SET 
+    state = 'approved',
+    feedback = NULL,
+    score = NULL
+FROM resumes
+WHERE resumes.id = $1`;
+
+export interface reject_feedbackArgs {
+    id: number;
+}
+
+export async function reject_feedback(client: Client, args: reject_feedbackArgs): Promise<void> {
+    await client.query({
+        text: reject_feedbackQuery,
+        values: [args.id],
+        rowMode: "array"
+    });
+}
+
 export const get_approved_feedbacksQuery = `-- name: get_approved_feedbacks :many
 SELECT 
     resumes.id,
