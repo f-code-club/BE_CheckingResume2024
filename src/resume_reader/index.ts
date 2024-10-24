@@ -14,22 +14,40 @@ const reply_error_resume = (
     to: string,
     error_resume_date: Date,
     error: string,
-): ResultAsync<SMTPTransport.SentMessageInfo, string> => 
-    util.email.send(to, `Reply to mail sent at date ${error_resume_date}`, `Error: ${error}`, "") 
- 
+): ResultAsync<SMTPTransport.SentMessageInfo, string> =>
+    util.email.send(
+        to,
+        `Reply to mail sent at date ${error_resume_date}`,
+        `Error: ${error}`,
+        '',
+    );
 
 const process_message = async (
     message: imaps.Message,
 ): Promise<Result<void, string>> => {
-    const header = message.parts.filter(function (part) {
+    if (message.attributes === undefined) {
+        logger.error(message);
+        return err('No attribute provied');
+    }
+    const header_part = message.parts.find(function (part) {
         return part.which === 'HEADER';
-    })[0].body;
+    });
+    if (header_part === undefined) {
+        logger.error(message);
+        return err('No header provied');
+    }
+    const header = header_part.body;
     const email = (header.from[0] as string).split('<')[1].split('>')[0];
     const subject = header.subject[0] as string;
     const date = message.attributes.date;
-    const prev_submit_time = (await query.count_resumes(pool, { email }))?.count ?? 0;
-    if(prev_submit_time >= process.env.MAX_SUBMIT_TIME!) {
-        await reply_error_resume(email, date, 'You have reached max submit time');
+    const prev_submit_time =
+        (await query.count_resumes(pool, { email }))?.count ?? 0;
+    if (prev_submit_time >= process.env.MAX_SUBMIT_TIME!) {
+        await reply_error_resume(
+            email,
+            date,
+            'You have reached max submit time',
+        );
         return err('Reached max submit time');
     }
 
@@ -42,7 +60,11 @@ const process_message = async (
             path.extname(part.disposition.params.filename) === '.pdf',
     );
     if (content_part === undefined || pdf_part === undefined) {
-        await reply_error_resume(email, date, 'Email must one contain content and pdf');
+        await reply_error_resume(
+            email,
+            date,
+            'Email must one contain content and pdf',
+        );
         return err('Invalid mail format');
     }
 
