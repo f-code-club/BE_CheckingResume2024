@@ -100,6 +100,48 @@ const admin_apis = (app: ChangePrefix<App, '/resume'>) =>
                     tags: ['Resume'],
                 },
             },
+        )
+        .post(
+            '/approve',
+            async ({ body, store, error }) => {
+                const e = await ResumeService.approve_feedback(
+                    body.resumeId,
+                    store.db,
+                );
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
+            },
+            {
+                body: t.Object({
+                    resumeId: t.Number(),
+                }),
+                detail: {
+                    description: 'Approve a feedback',
+                    tags: ['Resume'],
+                },
+            },
+        )
+        .post(
+            '/reject',
+            async ({ body, store, error }) => {
+                const e = await ResumeService.reject_feedback(
+                    body.resumeId,
+                    store.db,
+                );
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
+            },
+            {
+                body: t.Object({
+                    resumeId: t.Number(),
+                }),
+                detail: {
+                    description: 'Reject a feedback',
+                    tags: ['Resume'],
+                },
+            },
         );
 
 export const resume = (app: ChangePrefix<App, '/resume'>) =>
