@@ -26,12 +26,13 @@ export const judge_guard = (app: App) =>
         });
 
 export const admin_guard = (app: App) =>
-    app.onBeforeHandle(({ jwt, cookie, error }) => {
+    app.onBeforeHandle(async ({ jwt, cookie, error }) => {
         if (cookie.token.value === undefined) {
             return error('Unauthorized', 'Invalid access token');
         }
 
-        if (!JudgeService.is_admin(cookie.token.value, jwt)) {
+        const is_admin = await JudgeService.is_admin(cookie.token.value, jwt);
+        if (is_admin.isErr() || !is_admin.value) {
             return error('Unauthorized', 'Invalid access token');
         }
     });
