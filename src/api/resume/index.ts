@@ -46,6 +46,29 @@ const judge_apis = (app: ChangePrefix<App, '/resume'>) =>
                 },
             },
         )
+        .get(
+            '/:id/history',
+            async ({ params, store, error }) => {
+                const resumes = await ResumeService.get_histories(
+                    params.id,
+                    store.db,
+                );
+                if (resumes.isErr()) {
+                    return error('Bad Request', resumes.error);
+                }
+
+                return resumes.value;
+            },
+            {
+                params: t.Object({
+                    id: t.Number(),
+                }),
+                detail: {
+                    description: 'Get histories of a resume',
+                    tags: ['Resume'],
+                },
+            },
+        )
         .post(
             '/feedback',
             async ({ body, store, error }) => {

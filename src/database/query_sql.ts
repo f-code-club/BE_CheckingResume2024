@@ -275,6 +275,43 @@ export async function get_resume_pdf_path(client: Client, args: get_resume_pdf_p
     };
 }
 
+export const get_resume_historiesQuery = `-- name: get_resume_histories :many
+SELECT id, subject, content, pdf_path, state
+FROM resumes
+WHERE 
+    candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1) AND
+    state IN ('approved', 'archived' )
+ORDER BY created_at DESC`;
+
+export interface get_resume_historiesArgs {
+    id: number;
+}
+
+export interface get_resume_historiesRow {
+    id: number;
+    subject: string;
+    content: string;
+    pdfPath: string;
+    state: string;
+}
+
+export async function get_resume_histories(client: Client, args: get_resume_historiesArgs): Promise<get_resume_historiesRow[]> {
+    const result = await client.query({
+        text: get_resume_historiesQuery,
+        values: [args.id],
+        rowMode: "array"
+    });
+    return result.rows.map(row => {
+        return {
+            id: row[0],
+            subject: row[1],
+            content: row[2],
+            pdfPath: row[3],
+            state: row[4]
+        };
+    });
+}
+
 export const get_resumesQuery = `-- name: get_resumes :many
 SELECT resumes.id, subject, content, pdf_path, state
 FROM resumes

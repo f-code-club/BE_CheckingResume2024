@@ -61,6 +61,14 @@ WHERE candidates.email = $1;
 -- name: get_resume_pdf_path :one
 SELECT pdf_path FROM resumes WHERE id = $1;
 
+-- name: get_resume_histories :many
+SELECT id, subject, content, pdf_path, state
+FROM resumes
+WHERE 
+    candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1) AND
+    state IN ('approved', 'archived' )
+ORDER BY created_at DESC;
+
 -- name: get_resumes :many
 SELECT resumes.id, subject, content, pdf_path, state
 FROM resumes

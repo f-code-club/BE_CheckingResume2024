@@ -38,6 +38,20 @@ export const get = (
         },
     );
 
+export const get_histories = (
+    resume_id: number,
+    pool: Pool,
+): ResultAsync<Resume[], string> =>
+    ResultAsync.fromPromise(
+        query.get_resume_histories(pool, {
+            id: resume_id,
+        }),
+        (err) => {
+            logger.error(err);
+            return "Failed to get resume's history";
+        },
+    );
+
 // TODO: add judge_id check
 export const feedback = (
     feedback: Feedback,
