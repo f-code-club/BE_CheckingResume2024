@@ -9,6 +9,7 @@ export const ResumeModel = new Elysia().model({
             content: t.String(),
             pdfPath: t.String(),
             state: t.String(),
+            createdAt: t.Date(),
         }),
     ),
     'resume.resume-metadata': t.Object({
@@ -41,3 +42,7 @@ export type Feedback = ModelType<
 export type AssignData = ModelType<
     (typeof ResumeModel.models)['resume.assign-data']
 >;
+
+
+
+
