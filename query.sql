@@ -112,7 +112,7 @@ SELECT
     resumes.created_at  
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
-LEFT JOIN judges ON judges.id = candidates.judge_id
+LEFT JOIN judges ON judges.id = candidates.judge_id;
 
 -- name: assign_resumes :exec
 UPDATE candidates
