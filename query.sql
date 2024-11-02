@@ -130,7 +130,9 @@ SELECT
     resumes.state,
     candidates.email,
     resumes.content,
-    resumes.created_at 
+    resumes.created_at,
+    resumes.feedback,
+    resumes.score
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 INNER JOIN judges ON judges.id = candidates.judge_id

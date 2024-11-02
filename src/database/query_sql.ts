@@ -463,7 +463,9 @@ SELECT
     resumes.state,
     candidates.email,
     resumes.content,
-    resumes.created_at 
+    resumes.created_at,
+    resumes.feedback,
+    resumes.score
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 INNER JOIN judges ON judges.id = candidates.judge_id
@@ -479,6 +481,8 @@ export interface get_judge_overviewRow {
     email: string;
     content: string;
     createdAt: Date;
+    feedback: string | null;
+    score: number | null;
 }
 
 export async function get_judge_overview(client: Client, args: get_judge_overviewArgs): Promise<get_judge_overviewRow[]> {
@@ -493,7 +497,9 @@ export async function get_judge_overview(client: Client, args: get_judge_overvie
             state: row[1],
             email: row[2],
             content: row[3],
-            createdAt: row[4]
+            createdAt: row[4],
+            feedback: row[5],
+            score: row[6]
         };
     });
 }
