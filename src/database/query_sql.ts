@@ -1,4 +1,3 @@
-import { log } from "console";
 import { QueryArrayConfig, QueryArrayResult } from "pg";
 
 interface Client {
@@ -332,7 +331,7 @@ export interface get_resumesRow {
     content: string;
     pdfPath: string;
     state: string;
-    createdAt: Date | null;
+    createdAt: Date;
 }
 
 export async function get_resumes(client: Client, args: get_resumesArgs): Promise<get_resumesRow[]> {
@@ -378,6 +377,7 @@ export async function feedback_resume(client: Client, args: feedback_resumeArgs)
 }
 
 export const get_all_resumesQuery = `-- name: get_all_resumes :many
+    
 SELECT 
     resumes.id,
     resumes.subject,
@@ -399,7 +399,7 @@ export interface get_all_resumesRow {
     state: string;
     candidateEmail: string;
     judgeName: string | null;
-    createdAt: Date | null;
+    createdAt: Date;
 }
 
 export async function get_all_resumes(client: Client): Promise<get_all_resumesRow[]> {
@@ -408,9 +408,7 @@ export async function get_all_resumes(client: Client): Promise<get_all_resumesRo
         values: [],
         rowMode: "array"
     });
-    
     return result.rows.map(row => {
-        
         return {
             id: row[0],
             subject: row[1],
@@ -465,11 +463,11 @@ SELECT
     resumes.state,
     candidates.email,
     resumes.content,
-    resumes.created_at
+    resumes.created_at 
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 INNER JOIN judges ON judges.id = candidates.judge_id
-WHERE judges.id = $1;`;
+WHERE judges.id = $1`;
 
 export interface get_judge_overviewArgs {
     id: number;
@@ -480,7 +478,7 @@ export interface get_judge_overviewRow {
     state: string;
     email: string;
     content: string;
-    createdAt: Date | null;
+    createdAt: Date;
 }
 
 export async function get_judge_overview(client: Client, args: get_judge_overviewArgs): Promise<get_judge_overviewRow[]> {
