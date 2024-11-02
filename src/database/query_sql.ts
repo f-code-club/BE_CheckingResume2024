@@ -464,14 +464,8 @@ SELECT
     candidates.email,
     resumes.content,
     resumes.created_at,
-    CASE 
-        WHEN resumes.state != 'pending' THEN resumes.feedback
-        ELSE NULL
-    END AS feedback,
-    CASE 
-        WHEN resumes.state != 'pending' THEN resumes.score
-        ELSE NULL
-    END AS score
+    resumes.feedback,
+    resumes.score
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 INNER JOIN judges ON judges.id = candidates.judge_id
@@ -488,7 +482,7 @@ export interface get_judge_overviewRow {
     content: string;
     createdAt: Date;
     feedback: string | null;
-    score: string | null;
+    score: number | null;
 }
 
 export async function get_judge_overview(client: Client, args: get_judge_overviewArgs): Promise<get_judge_overviewRow[]> {
