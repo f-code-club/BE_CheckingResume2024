@@ -1,4 +1,3 @@
-MODEL
 import { Elysia, t } from 'elysia';
 import { ModelType } from '../util';
 
