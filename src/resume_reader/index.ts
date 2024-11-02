@@ -68,7 +68,7 @@ const process_message = async (
         await reply_error_resume(
             email,
             date,
-            'Email must one contain content and pdf',
+            'Email must contain content and pdf',
         );
         return err('Invalid mail format');
     }
@@ -138,6 +138,10 @@ const main = async () => {
 
     const messages = await util.email.fetch(criterias, options);
     if (messages.isErr()) return err(messages.error);
+    if(messages.value.length == 0) {
+        logger.info('No new resume');
+        return ok(undefined);
+    }
 
     const errors = [];
     for (const message of messages.value.reverse()) {
