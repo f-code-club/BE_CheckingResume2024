@@ -82,4 +82,4 @@ services:
       - 12692:5050
 networks:
   checkresume-network:
-    driver: bridge
+    driver: external
