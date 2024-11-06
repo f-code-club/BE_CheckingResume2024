@@ -1,0 +1,44 @@
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+name: Build and Deploy CheckResume BE
+
+env:
+  DOCKER_IMAGE_NAME: fcode-checkresume-be
+
+jobs:
+
+  deploy:
+    runs-on: self-hosted
+    env:
+      PORT: ${{ secrets.PORT }}
+      TOKEN_PATH: ${{ secrets.TOKEN_PATH }}
+      JWT_SECRET: ${{ secrets.JWT_SECRET }} 
+      FRONTEND_URL: ${{ secrets.FRONTEND_URL }} 
+      DATABASE_URL: ${{ secrets.DATABASE_URL }} 
+      EMAIL: ${{ secrets.EMAIL }}
+      PASSWORD: ${{ secrets.PASSWORD }}
+      RESUME_DIR_ID: ${{ secrets.RESUME_DIR_ID }}
+      MAX_SUBMIT_TIME: ${{ secrets.MAX_SUBMIT_TIME }}
+      ADMIN_USERNAME: ${{ secrets.ADMIN_USERNAME }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+      PGADMIN_DEFAULT_EMAIL: ${{ secrets.PGADMIN_DEFAULT_EMAIL }}
+      PGADMIN_DEFAULT_PASSWORD: ${{ secrets.PGADMIN_DEFAULT_PASSWORD }}
+      
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Build Docker Image
+        run: docker compose -f "docker-compose.yaml" build
+
+      - name: Clean Container, Image And Prepare For Deploy
+        run: docker compose -f "docker-compose.yaml" -p "${{ env.DOCKER_IMAGE_NAME }}" down --rmi all -v
+
+      - name: Deploy FE
+        run: docker compose -f "docker-compose.yaml" -p "${{ env.DOCKER_IMAGE_NAME }}" up -d
