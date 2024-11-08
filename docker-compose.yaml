@@ -20,6 +20,8 @@ services:
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
       - ADMIN_USERNAME=${ADMIN_USERNAME}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+    volumes:
+      - /home/japao/f-code/checkresume/token.json:/secret/token.json:ro
     networks:
       - checkresume-network
     restart: unless-stopped
@@ -36,6 +38,8 @@ services:
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
+    volumes:
+      - /home/japao/f-code/checkresume/token.json:/secret/token.json:ro
     networks:
       - checkresume-network
     restart: unless-stopped
@@ -52,6 +56,8 @@ services:
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
+    volumes:
+      - /home/japao/f-code/checkresume/token.json:/secret/token.json:ro
     networks:
       - checkresume-network
     restart: unless-stopped
