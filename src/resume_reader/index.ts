@@ -129,7 +129,7 @@ const main = async () => {
     const criterias = [
         // HACK: use big number instead of *
         ['UID', `${last_known_uid + 1}:1000000000`],
-        ['HEADER', 'SUBJECT', 'Resumé'],
+        ['HEADER', 'SUBJECT', 'Resume'],
     ];
     const options = {
         bodies: ['HEADER', 'HEADER.FIELDS (FROM SUBJECT)'],
