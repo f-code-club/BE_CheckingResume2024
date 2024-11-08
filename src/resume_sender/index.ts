@@ -8,11 +8,11 @@ const process_resumes = (
     resume: query.get_approved_feedbacksRow,
 ): ResultAsync<void, string> =>
     ResultAsync.fromPromise(
-        util.email.send(
+        util.email.reply(
             resume.email,
-            'Feedback from Judge',
-            `<p>Score: ${resume.score}</p>`,
-            `<p>Feedback: ${resume.feedback}</p>`,
+            resume.gmailId,
+            resume.subject,
+            `<p>Score: ${resume.score}</p><br><p>Feedback: ${resume.feedback}</p>`,
         ),
         (err) => {
             logger.error(err);

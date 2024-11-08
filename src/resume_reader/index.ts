@@ -10,18 +10,6 @@ import SMTPTransport from 'nodemailer/lib/smtp-transport';
 let last_known_uid = ((await query.get_last_resume_id(pool))?.max ||
     0) as number;
 
-const reply_error_resume = (
-    to: string,
-    error_resume_date: Date,
-    error: string,
-): ResultAsync<SMTPTransport.SentMessageInfo, string> =>
-    util.email.send(
-        to,
-        `Reply to mail sent at date ${error_resume_date}`,
-        `Error: ${error}`,
-        '',
-    );
-
 const process_message = async (
     message: imaps.Message,
 ): Promise<Result<void, string>> => {
@@ -41,6 +29,7 @@ const process_message = async (
         return err('No header provied');
     }
     const header = header_part.body;
+    const gmail_id = header['message-id'];
     const email = (header.from[0] as string).split('<')[1].split('>')[0];
     const subject = header.subject[0] as string;
     const date = message.attributes.date;
@@ -48,11 +37,13 @@ const process_message = async (
         (await query.count_resumes(pool, { email }))?.count,
     );
     if (prev_submit_time >= Number(process.env.MAX_SUBMIT_TIME!)) {
-        await reply_error_resume(
+        const error = await util.email.reply(
             email,
-            date,
+            gmail_id,
+            subject,
             'You have reached max submit time',
         );
+        if (error.isErr()) return err(error.error);
         return err('Reached max submit time');
     }
 
@@ -65,11 +56,13 @@ const process_message = async (
             path.extname(part.disposition.params.filename) === '.pdf',
     );
     if (content_part === undefined || pdf_part === undefined) {
-        await reply_error_resume(
+        const error = await util.email.reply(
             email,
-            date,
+            gmail_id,
+            subject,
             'Email must contain content and pdf',
         );
+        if (error.isErr()) return err(error.error);
         return err('Invalid mail format');
     }
 
@@ -114,6 +107,7 @@ const process_message = async (
 
     query.create_resume(pool, {
         id: message.attributes.uid,
+        gmailId: gmail_id,
         candidateId: candidate_id,
         pdfPath: file_id.value,
         createdAt: date,
@@ -122,6 +116,14 @@ const process_message = async (
     });
     logger.info('Written resume data to database');
 
+    const error = await util.email.reply(
+        email,
+        gmail_id,
+        subject,
+        'Resume acknowledged',
+    );
+    if (error.isErr()) return err(error.error);
+
     return ok(undefined);
 };
 
@@ -129,7 +131,7 @@ const main = async () => {
     const criterias = [
         // HACK: use big number instead of *
         ['UID', `${last_known_uid + 1}:1000000000`],
-        ['HEADER', 'SUBJECT', 'Resume'],
+        ['HEADER', 'SUBJECT', 'Resumé'],
     ];
     const options = {
         bodies: ['HEADER', 'HEADER.FIELDS (FROM SUBJECT)'],
@@ -138,7 +140,7 @@ const main = async () => {
 
     const messages = await util.email.fetch(criterias, options);
     if (messages.isErr()) return err(messages.error);
-    if(messages.value.length == 0) {
+    if (messages.value.length == 0) {
         logger.info('No new resume');
         return ok(undefined);
     }
@@ -156,9 +158,13 @@ const main = async () => {
 };
 
 while (true) {
-    const error = await main();
-    if (error.isErr()) {
-        logger.error(error.error);
+    try {
+        const error = await main();
+        if (error.isErr()) {
+            logger.error(error.error);
+        }
+    } catch (error) {
+        logger.fatal(error);
     }
 
     await Bun.sleep(5000);
