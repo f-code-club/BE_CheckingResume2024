@@ -46,6 +46,27 @@ export const fetch = (
         ),
     );
 
+export const reply = (
+    to: string,
+    id: string,
+    original_subject: string,
+    html: string,
+): ResultAsync<SMTPTransport.SentMessageInfo, string> =>
+    ResultAsync.fromPromise(
+        smtp_connection.sendMail({
+            from: process.env.MAIL,
+            to,
+            inReplyTo: id,
+            references: id,
+            subject: `Re: ${original_subject}`,
+            html,
+        }),
+        (err) => {
+            logger.error(err);
+            return `Failed to send email to ${to}`;
+        },
+    );
+
 export const send = (
     to: string,
     subject: string,

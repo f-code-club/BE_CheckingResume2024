@@ -189,6 +189,7 @@ export async function get_last_resume_id(client: Client): Promise<get_last_resum
 export const create_resumeQuery = `-- name: create_resume :exec
 INSERT INTO resumes(
     id,
+    gmail_id,
     candidate_id,
     subject,
     content,
@@ -200,11 +201,13 @@ INSERT INTO resumes(
     $3,
     $4,
     $5,
-    $6
+    $6,
+    $7
 )`;
 
 export interface create_resumeArgs {
     id: number;
+    gmailId: string;
     candidateId: number;
     subject: string;
     content: string;
@@ -215,7 +218,7 @@ export interface create_resumeArgs {
 export async function create_resume(client: Client, args: create_resumeArgs): Promise<void> {
     await client.query({
         text: create_resumeQuery,
-        values: [args.id, args.candidateId, args.subject, args.content, args.pdfPath, args.createdAt],
+        values: [args.id, args.gmailId, args.candidateId, args.subject, args.content, args.pdfPath, args.createdAt],
         rowMode: "array"
     });
 }
@@ -544,6 +547,8 @@ export async function reject_feedback(client: Client, args: reject_feedbackArgs)
 export const get_approved_feedbacksQuery = `-- name: get_approved_feedbacks :many
 SELECT 
     resumes.id,
+    gmail_id,
+    subject,
     score,
     feedback,
     candidates.email
@@ -553,6 +558,8 @@ WHERE state = 'approved'`;
 
 export interface get_approved_feedbacksRow {
     id: number;
+    gmailId: string;
+    subject: string;
     score: number | null;
     feedback: string | null;
     email: string;
@@ -567,9 +574,11 @@ export async function get_approved_feedbacks(client: Client): Promise<get_approv
     return result.rows.map(row => {
         return {
             id: row[0],
-            score: row[1],
-            feedback: row[2],
-            email: row[3]
+            gmailId: row[1],
+            subject: row[2],
+            score: row[3],
+            feedback: row[4],
+            email: row[5]
         };
     });
 }
