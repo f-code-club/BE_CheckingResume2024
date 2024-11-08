@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS judges(
     username character varying(64) NOT NULL UNIQUE,
     password character varying(72) NOT NULL,
     name character varying(128) NOT NULL,
-    created_at date DEFAULT now() NOT NULL
+    created_at timestamp DEFAULT now() NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS candidates(
@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS resumes(
     content text NOT NULL,
     pdf_path character varying(64) NOT NULL,
     state resume_state DEFAULT 'pending' NOT NULL,
-    created_at date DEFAULT now() NOT NULL,
+    created_at timestamp DEFAULT now() NOT NULL,
 
     score int DEFAULT NULL,
     feedback text DEFAULT NULL,
