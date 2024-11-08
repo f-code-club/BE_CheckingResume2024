@@ -92,11 +92,12 @@ export const login = async (data: LoginData, jwt: Jwt, pool: Pool) => {
         return err(`User with name ${data.username} does not exist`);
     }
 
-    const is_password_identical = compare_password(
+    const is_password_identical = await compare_password(
         data.password,
         judge.value.password,
     );
-    if (!is_password_identical) {
+    if (is_password_identical.isErr()) return err('Wrong password');
+    if (!is_password_identical.value) {
         return err('Wrong password');
     }
 
