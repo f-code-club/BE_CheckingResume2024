@@ -4,7 +4,7 @@ import * as query from '../database/query_sql';
 import { pool } from '../database';
 import { logger } from '../logger';
 import path from 'path';
-import { err, errAsync, ok, okAsync, Result, ResultAsync } from 'neverthrow';
+import { err, ok, Result, ResultAsync } from 'neverthrow';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
 
 let last_known_uid = ((await query.get_last_resume_id(pool))?.max ||
@@ -14,22 +14,45 @@ const reply_error_resume = (
     to: string,
     error_resume_date: Date,
     error: string,
-): ResultAsync<SMTPTransport.SentMessageInfo, string> => 
-    util.email.send(to, `Reply to mail sent at date ${error_resume_date}`, `Error: ${error}`, "") 
- 
+): ResultAsync<SMTPTransport.SentMessageInfo, string> =>
+    util.email.send(
+        to,
+        `Reply to mail sent at date ${error_resume_date}`,
+        `Error: ${error}`,
+        '',
+    );
 
 const process_message = async (
     message: imaps.Message,
 ): Promise<Result<void, string>> => {
-    const header = message.parts.filter(function (part) {
+    if (message.attributes === undefined) {
+        logger.error(message);
+        return err('No attribute provied');
+    }
+    if (message.attributes.uid > last_known_uid) {
+        last_known_uid = message.attributes.uid;
+    }
+
+    const header_part = message.parts.find(function (part) {
         return part.which === 'HEADER';
-    })[0].body;
+    });
+    if (header_part === undefined) {
+        logger.error(message);
+        return err('No header provied');
+    }
+    const header = header_part.body;
     const email = (header.from[0] as string).split('<')[1].split('>')[0];
     const subject = header.subject[0] as string;
     const date = message.attributes.date;
-    const prev_submit_time = (await query.count_resumes(pool, { email }))?.count ?? 0;
-    if(prev_submit_time >= process.env.MAX_SUBMIT_TIME!) {
-        await reply_error_resume(email, date, 'You have reached max submit time');
+    const prev_submit_time = Number(
+        (await query.count_resumes(pool, { email }))?.count,
+    );
+    if (prev_submit_time >= Number(process.env.MAX_SUBMIT_TIME!)) {
+        await reply_error_resume(
+            email,
+            date,
+            'You have reached max submit time',
+        );
         return err('Reached max submit time');
     }
 
@@ -42,7 +65,11 @@ const process_message = async (
             path.extname(part.disposition.params.filename) === '.pdf',
     );
     if (content_part === undefined || pdf_part === undefined) {
-        await reply_error_resume(email, date, 'Email must one contain content and pdf');
+        await reply_error_resume(
+            email,
+            date,
+            'Email must contain content and pdf',
+        );
         return err('Invalid mail format');
     }
 
@@ -76,10 +103,6 @@ const process_message = async (
         return err(file_id.error);
     }
 
-    if (message.attributes.uid > last_known_uid) {
-        last_known_uid = message.attributes.uid;
-    }
-
     const candidate_id = (
         await query.get_candidate(pool, {
             email,
@@ -102,36 +125,34 @@ const process_message = async (
     return ok(undefined);
 };
 
-const main = () => {
-    var criterias = [
+const main = async () => {
+    const criterias = [
         // HACK: use big number instead of *
         ['UID', `${last_known_uid + 1}:1000000000`],
-        ['HEADER', 'SUBJECT', 'Resumé'],
+        ['HEADER', 'SUBJECT', 'Resume'],
     ];
-    var options = {
+    const options = {
         bodies: ['HEADER', 'HEADER.FIELDS (FROM SUBJECT)'],
         struct: true,
     };
 
-    const messages = util.email.fetch(criterias, options);
+    const messages = await util.email.fetch(criterias, options);
+    if (messages.isErr()) return err(messages.error);
+    if(messages.value.length == 0) {
+        logger.info('No new resume');
+        return ok(undefined);
+    }
 
-    return messages.andThen((messages) => {
-        if (messages.length === 0) {
-            logger.info('No new message');
+    const errors = [];
+    for (const message of messages.value.reverse()) {
+        const error = await process_message(message);
+        if (error.isErr()) {
+            errors.push(error.error);
         }
+    }
+    if (errors.length > 0) return err(errors.join('\n'));
 
-        const tasks = messages.map((message) => {
-            return ResultAsync.fromSafePromise(
-                process_message(message),
-            ).andThen((v) => {
-                if (v.isOk()) return okAsync(v.value);
-                else return errAsync(v.error);
-            });
-        });
-        return ResultAsync.combineWithAllErrors(tasks).mapErr((errors) =>
-            errors.join('\n'),
-        );
-    });
+    return ok(undefined);
 };
 
 while (true) {

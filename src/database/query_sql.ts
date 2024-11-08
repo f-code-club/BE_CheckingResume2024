@@ -221,7 +221,7 @@ export async function create_resume(client: Client, args: create_resumeArgs): Pr
 }
 
 export const count_resumesQuery = `-- name: count_resumes :one
-SELECT COUNT(id)
+SELECT COUNT(resumes.id)
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 WHERE candidates.email = $1`;
@@ -275,8 +275,45 @@ export async function get_resume_pdf_path(client: Client, args: get_resume_pdf_p
     };
 }
 
+export const get_resume_historiesQuery = `-- name: get_resume_histories :many
+SELECT id, subject, content, pdf_path, state
+FROM resumes
+WHERE 
+    candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1) AND
+    state IN ('approved', 'archived' )
+ORDER BY created_at DESC`;
+
+export interface get_resume_historiesArgs {
+    id: number;
+}
+
+export interface get_resume_historiesRow {
+    id: number;
+    subject: string;
+    content: string;
+    pdfPath: string;
+    state: string;
+}
+
+export async function get_resume_histories(client: Client, args: get_resume_historiesArgs): Promise<get_resume_historiesRow[]> {
+    const result = await client.query({
+        text: get_resume_historiesQuery,
+        values: [args.id],
+        rowMode: "array"
+    });
+    return result.rows.map(row => {
+        return {
+            id: row[0],
+            subject: row[1],
+            content: row[2],
+            pdfPath: row[3],
+            state: row[4]
+        };
+    });
+}
+
 export const get_resumesQuery = `-- name: get_resumes :many
-SELECT resumes.id, subject, content, pdf_path, state
+SELECT resumes.id, subject, content, pdf_path, state, created_at
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 WHERE 
@@ -294,6 +331,7 @@ export interface get_resumesRow {
     content: string;
     pdfPath: string;
     state: string;
+    createdAt: Date;
 }
 
 export async function get_resumes(client: Client, args: get_resumesArgs): Promise<get_resumesRow[]> {
@@ -308,7 +346,8 @@ export async function get_resumes(client: Client, args: get_resumesArgs): Promis
             subject: row[1],
             content: row[2],
             pdfPath: row[3],
-            state: row[4]
+            state: row[4],
+            createdAt: row[5]
         };
     });
 }
@@ -338,16 +377,18 @@ export async function feedback_resume(client: Client, args: feedback_resumeArgs)
 }
 
 export const get_all_resumesQuery = `-- name: get_all_resumes :many
+    
 SELECT 
     resumes.id,
-    subject,
-    content,
-    pdf_path,
-    state,
-    candidates.email as candidate_email,
-    judges.name as judge_name
+    resumes.subject,
+    resumes.content,
+    resumes.pdf_path,
+    resumes.state,
+    candidates.email AS candidate_email,
+    judges.name AS judge_name,
+    resumes.created_at  
 FROM resumes
-INNER JOIN candidates ON candidates.id = candidate_id
+INNER JOIN candidates ON candidates.id = resumes.candidate_id
 LEFT JOIN judges ON judges.id = candidates.judge_id`;
 
 export interface get_all_resumesRow {
@@ -358,6 +399,7 @@ export interface get_all_resumesRow {
     state: string;
     candidateEmail: string;
     judgeName: string | null;
+    createdAt: Date;
 }
 
 export async function get_all_resumes(client: Client): Promise<get_all_resumesRow[]> {
@@ -374,7 +416,8 @@ export async function get_all_resumes(client: Client): Promise<get_all_resumesRo
             pdfPath: row[3],
             state: row[4],
             candidateEmail: row[5],
-            judgeName: row[6]
+            judgeName: row[6],
+            createdAt: row[7]
         };
     });
 }
@@ -415,15 +458,18 @@ export async function change_assigned_resumes_state(client: Client, args: change
 }
 
 export const get_judge_overviewQuery = `-- name: get_judge_overview :many
-select 
+SELECT 
     resumes.id,
-    resumes.subject,
     resumes.state,
-    candidates.email
-from resumes
-inner join candidates on candidates.id = candidate_id
-inner join judges on judges.id = candidates.judge_id
-where judges.id = $1`;
+    candidates.email,
+    resumes.content,
+    resumes.created_at,
+    resumes.feedback,
+    resumes.score
+FROM resumes
+INNER JOIN candidates ON candidates.id = resumes.candidate_id
+INNER JOIN judges ON judges.id = candidates.judge_id
+WHERE judges.id = $1`;
 
 export interface get_judge_overviewArgs {
     id: number;
@@ -431,9 +477,12 @@ export interface get_judge_overviewArgs {
 
 export interface get_judge_overviewRow {
     id: number;
-    subject: string;
     state: string;
     email: string;
+    content: string;
+    createdAt: Date;
+    feedback: string | null;
+    score: number | null;
 }
 
 export async function get_judge_overview(client: Client, args: get_judge_overviewArgs): Promise<get_judge_overviewRow[]> {
@@ -445,9 +494,12 @@ export async function get_judge_overview(client: Client, args: get_judge_overvie
     return result.rows.map(row => {
         return {
             id: row[0],
-            subject: row[1],
-            state: row[2],
-            email: row[3]
+            state: row[1],
+            email: row[2],
+            content: row[3],
+            createdAt: row[4],
+            feedback: row[5],
+            score: row[6]
         };
     });
 }
@@ -455,7 +507,6 @@ export async function get_judge_overview(client: Client, args: get_judge_overvie
 export const approve_feedbackQuery = `-- name: approve_feedback :exec
 UPDATE resumes
 SET state = 'approved'
-FROM resumes
 WHERE resumes.id = $1`;
 
 export interface approve_feedbackArgs {
@@ -465,6 +516,26 @@ export interface approve_feedbackArgs {
 export async function approve_feedback(client: Client, args: approve_feedbackArgs): Promise<void> {
     await client.query({
         text: approve_feedbackQuery,
+        values: [args.id],
+        rowMode: "array"
+    });
+}
+
+export const reject_feedbackQuery = `-- name: reject_feedback :exec
+UPDATE resumes
+SET 
+    state = 'pending',
+    feedback = NULL,
+    score = NULL
+WHERE resumes.id = $1`;
+
+export interface reject_feedbackArgs {
+    id: number;
+}
+
+export async function reject_feedback(client: Client, args: reject_feedbackArgs): Promise<void> {
+    await client.query({
+        text: reject_feedbackQuery,
         values: [args.id],
         rowMode: "array"
     });

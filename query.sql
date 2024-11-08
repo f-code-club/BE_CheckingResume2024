@@ -53,7 +53,7 @@ INSERT INTO resumes(
 );
 
 -- name: count_resumes :one
-SELECT COUNT(id)
+SELECT COUNT(resumes.id)
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 WHERE candidates.email = $1;
@@ -61,8 +61,16 @@ WHERE candidates.email = $1;
 -- name: get_resume_pdf_path :one
 SELECT pdf_path FROM resumes WHERE id = $1;
 
+-- name: get_resume_histories :many
+SELECT id, subject, content, pdf_path, state
+FROM resumes
+WHERE 
+    candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1) AND
+    state IN ('approved', 'archived' )
+ORDER BY created_at DESC;
+
 -- name: get_resumes :many
-SELECT resumes.id, subject, content, pdf_path, state
+SELECT resumes.id, subject, content, pdf_path, state, created_at
 FROM resumes
 INNER JOIN candidates ON candidates.id = resumes.candidate_id
 WHERE 
@@ -81,16 +89,29 @@ WHERE
     state IN ('pending', 'finished');
 
 -- name: get_all_resumes :many
+-- SELECT 
+--     resumes.id,
+--     subject,
+--     content,
+--     pdf_path,
+--     state,
+--     candidates.email as candidate_email,
+--     judges.name as judge_name
+    
+-- FROM resumes
+-- INNER JOIN candidates ON candidates.id = candidate_id
+-- LEFT JOIN judges ON judges.id = candidates.judge_id;
 SELECT 
     resumes.id,
-    subject,
-    content,
-    pdf_path,
-    state,
-    candidates.email as candidate_email,
-    judges.name as judge_name
+    resumes.subject,
+    resumes.content,
+    resumes.pdf_path,
+    resumes.state,
+    candidates.email AS candidate_email,
+    judges.name AS judge_name,
+    resumes.created_at  
 FROM resumes
-INNER JOIN candidates ON candidates.id = candidate_id
+INNER JOIN candidates ON candidates.id = resumes.candidate_id
 LEFT JOIN judges ON judges.id = candidates.judge_id;
 
 -- name: assign_resumes :exec
@@ -104,20 +125,30 @@ SET state = 'pending'
 WHERE candidate_id = (SELECT candidate_id FROM resumes WHERE resumes.id = $1);
 
 -- name: get_judge_overview :many
-select 
+SELECT 
     resumes.id,
-    resumes.subject,
     resumes.state,
-    candidates.email
-from resumes
-inner join candidates on candidates.id = candidate_id
-inner join judges on judges.id = candidates.judge_id
-where judges.id = $1;
+    candidates.email,
+    resumes.content,
+    resumes.created_at,
+    resumes.feedback,
+    resumes.score
+FROM resumes
+INNER JOIN candidates ON candidates.id = resumes.candidate_id
+INNER JOIN judges ON judges.id = candidates.judge_id
+WHERE judges.id = $1;
 
 -- name: approve_feedback :exec
 UPDATE resumes
 SET state = 'approved'
-FROM resumes
+WHERE resumes.id = $1;
+
+-- name: reject_feedback :exec
+UPDATE resumes
+SET 
+    state = 'pending',
+    feedback = NULL,
+    score = NULL
 WHERE resumes.id = $1;
 
 -- name: get_approved_feedbacks :many

@@ -7,8 +7,8 @@ import * as util from '../../util';
 
 export const get_pdf = (
     resume_id: number,
-    pool: Pool
-): ResultAsync<string, string> => 
+    pool: Pool,
+): ResultAsync<string, string> =>
     ResultAsync.fromPromise(
         query.get_resume_pdf_path(pool, { id: resume_id }),
 
@@ -16,13 +16,13 @@ export const get_pdf = (
             logger.error(err);
             return 'Failed to get resumes';
         },
-    ).andThen(resume => {
-        if(resume === null) {
+    ).andThen((resume) => {
+        if (resume === null) {
             return errAsync('No resume with given id');
         }
 
         return util.drive.get(resume.pdfPath);
-    })
+    });
 
 export const get = (
     judge_id: number,
@@ -35,6 +35,20 @@ export const get = (
         (err) => {
             logger.error(err);
             return 'Failed to get resumes';
+        },
+    );
+
+export const get_histories = (
+    resume_id: number,
+    pool: Pool,
+): ResultAsync<Resume[], string> =>
+    ResultAsync.fromPromise(
+        query.get_resume_histories(pool, {
+            id: resume_id,
+        }),
+        (err) => {
+            logger.error(err);
+            return "Failed to get resume's history";
         },
     );
 
@@ -92,6 +106,20 @@ export const approve_feedback = (
 ): ResultAsync<void, string> =>
     ResultAsync.fromPromise(
         query.approve_feedback(pool, {
+            id: resume_id,
+        }),
+        (err) => {
+            logger.error(err);
+            return 'Failed to approve feedback';
+        },
+    );
+
+export const reject_feedback = (
+    resume_id: number,
+    pool: Pool,
+): ResultAsync<void, string> =>
+    ResultAsync.fromPromise(
+        query.reject_feedback(pool, {
             id: resume_id,
         }),
         (err) => {

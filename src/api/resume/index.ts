@@ -46,6 +46,29 @@ const judge_apis = (app: ChangePrefix<App, '/resume'>) =>
                 },
             },
         )
+        .get(
+            '/:id/history',
+            async ({ params, store, error }) => {
+                const resumes = await ResumeService.get_histories(
+                    params.id,
+                    store.db,
+                );
+                if (resumes.isErr()) {
+                    return error('Bad Request', resumes.error);
+                }
+
+                return resumes.value;
+            },
+            {
+                params: t.Object({
+                    id: t.Number(),
+                }),
+                detail: {
+                    description: 'Get histories of a resume',
+                    tags: ['Resume'],
+                },
+            },
+        )
         .post(
             '/feedback',
             async ({ body, store, error }) => {
@@ -97,6 +120,48 @@ const admin_apis = (app: ChangePrefix<App, '/resume'>) =>
                 detail: {
                     description:
                         'Assign a resume along with its history to a judge',
+                    tags: ['Resume'],
+                },
+            },
+        )
+        .post(
+            '/approve',
+            async ({ body, store, error }) => {
+                const e = await ResumeService.approve_feedback(
+                    body.resumeId,
+                    store.db,
+                );
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
+            },
+            {
+                body: t.Object({
+                    resumeId: t.Number(),
+                }),
+                detail: {
+                    description: 'Approve a feedback',
+                    tags: ['Resume'],
+                },
+            },
+        )
+        .post(
+            '/reject',
+            async ({ body, store, error }) => {
+                const e = await ResumeService.reject_feedback(
+                    body.resumeId,
+                    store.db,
+                );
+                if (e.isErr()) {
+                    return error('Bad Request', e.error);
+                }
+            },
+            {
+                body: t.Object({
+                    resumeId: t.Number(),
+                }),
+                detail: {
+                    description: 'Reject a feedback',
                     tags: ['Resume'],
                 },
             },
