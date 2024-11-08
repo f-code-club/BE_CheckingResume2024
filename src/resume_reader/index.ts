@@ -32,7 +32,7 @@ const process_message = async (
     const gmail_id = header['message-id'];
     const email = (header.from[0] as string).split('<')[1].split('>')[0];
     const subject = header.subject[0] as string;
-    const date = message.attributes.date;
+    const date = new Date(header.date[0]);
     const prev_submit_time = Number(
         (await query.count_resumes(pool, { email }))?.count,
     );
