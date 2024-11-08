@@ -23,6 +23,7 @@ CREATE TYPE resume_state AS ENUM (
 
 CREATE TABLE IF NOT EXISTS resumes(
     id serial primary key,
+    gmail_id text NOT NULL,
     candidate_id integer NOT NULL,
     subject text NOT NULL,
     content text NOT NULL,

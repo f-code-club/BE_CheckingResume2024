@@ -38,6 +38,7 @@ SELECT MAX(id) FROM resumes;
 -- name: create_resume :exec
 INSERT INTO resumes(
     id,
+    gmail_id,
     candidate_id,
     subject,
     content,
@@ -49,7 +50,8 @@ INSERT INTO resumes(
     $3,
     $4,
     $5,
-    $6
+    $6,
+    $7
 );
 
 -- name: count_resumes :one
@@ -154,6 +156,8 @@ WHERE resumes.id = $1;
 -- name: get_approved_feedbacks :many
 SELECT 
     resumes.id,
+    gmail_id,
+    subject,
     score,
     feedback,
     candidates.email
