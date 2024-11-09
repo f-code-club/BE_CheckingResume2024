@@ -117,14 +117,6 @@ const process_message = async (
     });
     logger.info('Written resume data to database');
 
-    const error = await util.email.reply(
-        email,
-        gmail_id,
-        subject,
-        'Resume acknowledged',
-    );
-    if (error.isErr()) return err(error.error);
-
     return ok(undefined);
 };
 
