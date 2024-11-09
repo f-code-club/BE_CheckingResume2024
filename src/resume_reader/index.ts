@@ -5,7 +5,7 @@ import { pool } from '../database';
 import { logger } from '../logger';
 import path from 'path';
 import { err, ok, Result, ResultAsync } from 'neverthrow';
-import SMTPTransport from 'nodemailer/lib/smtp-transport';
+import fs from 'fs';
 
 let last_known_uid = ((await query.get_last_resume_id(pool))?.max ||
     0) as number;
@@ -109,7 +109,8 @@ const process_message = async (
         id: message.attributes.uid,
         gmailId: gmail_id,
         candidateId: candidate_id,
-        pdfPath: file_id.value,
+        // HACK: use local file path
+        pdfPath: pdf_file_path,
         createdAt: date,
         content,
         subject,
