@@ -2,8 +2,8 @@ import { AssignData, Feedback, Resume, ResumeMetadata } from './model';
 import { logger } from '../../logger';
 import { Pool } from 'pg';
 import * as query from '../../database/query_sql';
-import { errAsync, ResultAsync } from 'neverthrow';
-import * as util from '../../util';
+import { errAsync, okAsync, ResultAsync } from 'neverthrow';
+import fs from 'fs';
 
 export const get_pdf = (
     resume_id: number,
@@ -20,8 +20,8 @@ export const get_pdf = (
         if (resume === null) {
             return errAsync('No resume with given id');
         }
-
-        return util.drive.get(resume.pdfPath);
+        // HACK: use local file
+        return okAsync(fs.readFileSync(resume.pdfPath).toString('base64'));
     });
 
 export const get = (
