@@ -2,22 +2,26 @@ import imaps from 'imap-simple';
 import nodemailer from 'nodemailer';
 import { logger } from '../logger';
 import { FetchOptions } from 'node-imap';
-import { ResultAsync } from 'neverthrow';
+import { err, ok, ResultAsync } from 'neverthrow';
 import SMTPTransport from 'nodemailer/lib/smtp-transport';
+import {
+    FetchMessageObject,
+    FetchQueryObject,
+    ImapFlow,
+    SearchObject,
+    SequenceString,
+} from 'imapflow';
 
-export const imap_connection = await imaps.connect({
-    imap: {
+export const imap_connection = new ImapFlow({
+    host: 'imap.gmail.com',
+    port: 993,
+    secure: true,
+    auth: {
         user: process.env.EMAIL!,
-        password: process.env.PASSWORD!,
-        host: 'imap.gmail.com',
-        port: 993,
-        tls: true,
-        tlsOptions: {
-            rejectUnauthorized: false,
-        },
-        authTimeout: 3000,
+        pass: process.env.PASSWORD!,
     },
 });
+await imap_connection.connect();
 
 export const smtp_connection = nodemailer.createTransport({
     host: 'smtp.gmail.com',
@@ -29,22 +33,31 @@ export const smtp_connection = nodemailer.createTransport({
     },
 });
 
-export const fetch = (
-    criterias: any[],
-    options: FetchOptions,
-): ResultAsync<imaps.Message[], string> =>
-    ResultAsync.fromPromise(imap_connection.openBox('INBOX'), (err) => {
-        logger.error(err);
-        return 'Failed to open email inbox';
-    }).andThen(() =>
-        ResultAsync.fromPromise(
-            imap_connection.search(criterias, options),
-            (err) => {
-                logger.error(err);
-                return 'Failed to search inbox';
-            },
-        ),
+export const fetch = async (
+    criterias: SequenceString | number[] | SearchObject,
+    options: FetchQueryObject,
+) => {
+    let error = await ResultAsync.fromPromise(
+        imap_connection.getMailboxLock('INBOX'),
+        (err) => {
+            logger.error(err);
+            return 'Failed to open email inbox';
+        },
     );
+    if (error.isErr()) {
+        return err(error.error);
+    }
+    try {
+        const messsages = [];
+        for await (let message of imap_connection.fetch(criterias, options)) {
+            messsages.push(message);
+        }
+        return ok(messsages);
+    } catch (e) {
+        logger.error(e);
+        return err('Failed to open email inbox');
+    }
+};
 
 export const reply = (
     to: string,
