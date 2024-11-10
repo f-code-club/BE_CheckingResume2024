@@ -20,10 +20,15 @@ services:
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
       - ADMIN_USERNAME=${ADMIN_USERNAME}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - AWS_BUCKET_NAME=${AWS_BUCKET_NAME}
+      - AWS_REGION=${AWS_REGION}
+      - AWS_ENDPOINT_URL=${AWS_ENDPOINT_URL}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
     volumes:
       - /home/japao/f-code/checkresume/token.json:/secret/token.json:ro
     networks:
-      - checkresume-network
+      - checkresume-network 
     restart: unless-stopped
   
   resume_mail_reader:
@@ -38,6 +43,11 @@ services:
       - PASSWORD=${PASSWORD}
       - RESUME_DIR_ID=${RESUME_DIR_ID}
       - MAX_SUBMIT_TIME=${MAX_SUBMIT_TIME}
+      - AWS_BUCKET_NAME=${AWS_BUCKET_NAME}
+      - AWS_REGION=${AWS_REGION}
+      - AWS_ENDPOINT_URL=${AWS_ENDPOINT_URL}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
     volumes:
       - /home/japao/f-code/checkresume/token.json:/secret/token.json:ro
     networks:
