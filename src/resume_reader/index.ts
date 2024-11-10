@@ -1,38 +1,77 @@
-import imaps from 'imap-simple';
 import * as util from '../util';
 import * as query from '../database/query_sql';
 import { pool } from '../database';
 import { logger } from '../logger';
-import path from 'path';
-import { err, ok, Result, ResultAsync } from 'neverthrow';
-import fs from 'fs';
+import * as neverthrow from 'neverthrow';
+import { imap_connection } from '../util/email';
+import { err } from 'neverthrow';
+import { FetchMessageObject } from 'imapflow';
 
 let last_known_uid = ((await query.get_last_resume_id(pool))?.max ||
     0) as number;
 
-const process_message = async (
-    message: imaps.Message,
-): Promise<Result<void, string>> => {
-    if (message.attributes === undefined) {
-        logger.error(message);
-        return err('No attribute provied');
-    }
-    if (message.attributes.uid > last_known_uid) {
-        last_known_uid = message.attributes.uid;
+const search_nested_part = (
+    parts: object,
+    key: string,
+    predicate: (part: object) => boolean,
+) => {
+    let res = [];
+    let stack = [parts];
+    while (stack.length > 0) {
+        const cur = stack.pop()!;
+        if (Array.isArray(cur)) {
+            for (const part of cur) {
+                if (predicate(part)) res.push(part);
+                stack.push(part);
+            }
+        } else if (Object.hasOwn(cur, key)) {
+            stack.push(cur[key]);
+        }
     }
 
-    const header_part = message.parts.find(function (part) {
-        return part.which === 'HEADER';
-    });
-    if (header_part === undefined) {
-        logger.error(message);
-        return err('No header provied');
+    return res;
+};
+
+const get_part_data = async (uid: string, part: object): Promise<Buffer> => {
+    try {
+        const { content } = await imap_connection.download(uid, part.part, {
+            uid: true,
+        });
+        const res = [];
+        for await (const chunk of content) {
+            res.push(Buffer.from(chunk));
+        }
+        return Buffer.concat(res);
+    } catch (e) {
+        logger.error(uid, part);
+        logger.error(e);
     }
-    const header = header_part.body;
-    const gmail_id = header['message-id'];
-    const email = (header.from[0] as string).split('<')[1].split('>')[0];
-    const subject = header.subject[0] as string;
-    const date = new Date(header.date[0]);
+};
+
+const process_message = async (
+    message: FetchMessageObject,
+): Promise<neverthrow.Result<void, string>> => {
+    if (message.envelope === null) return err('No metadata provided');
+    const uid = message.uid;
+    const gmail_id = message.envelope.messageId;
+    const email = message.envelope.from[0]['address'] || '';
+    const date = message.envelope.date;
+    const subject = message.envelope.subject;
+
+    const candidate_id = (
+        await query.get_candidate(pool, {
+            email,
+        })
+    )?.id;
+
+    if (candidate_id === undefined) {
+        return err(`Received resume from unknown email ${email}`);
+    }
+
+    if (uid > last_known_uid) {
+        last_known_uid = uid;
+    }
+
     const prev_submit_time = Number(
         (await query.count_resumes(pool, { email }))?.count,
     );
@@ -43,103 +82,72 @@ const process_message = async (
             subject,
             'You have reached max submit time',
         );
-        if (error.isErr()) return err(error.error);
-        return err('Reached max submit time');
+        if (error.isErr()) return neverthrow.err(error.error);
+        return neverthrow.err('Reached max submit time');
     }
 
-    const parts = imaps.getParts(message.attributes.struct!);
-    let content_part = parts.find((part) => part.subtype === 'html');
-    let pdf_part = parts.find(
-        (part) =>
-            part.disposition &&
-            part.disposition.type === 'ATTACHMENT' &&
-            path.extname(part.disposition.params.filename) === '.pdf',
+    const content_parts = search_nested_part(
+        message.bodyStructure,
+        'childNodes',
+        (part) => part.type && part.type == 'text/html',
     );
-    if (content_part === undefined || pdf_part === undefined) {
-        const error = await util.email.reply(
-            email,
-            gmail_id,
-            subject,
-            'Email must contain content and pdf',
-        );
-        if (error.isErr()) return err(error.error);
-        return err('Invalid mail format');
+    const content = (
+        await Promise.all(
+            content_parts.map((part) => get_part_data(uid.toString(), part)),
+        )
+    ).join('\n');
+    logger.info(content);
+
+    const pdf_part = search_nested_part(
+        message.bodyStructure,
+        'childNodes',
+        (part) => part.type && part.type == 'application/pdf',
+    )[0];
+    logger.info(pdf_part);
+    const pdf = await get_part_data(uid.toString(), pdf_part);
+
+    const file_id = `${uid}.pdf`;
+    const error = await util.s3.upload(pdf, file_id);
+    if (error.isErr()) {
+        return err(error.error);
     }
-
-    const contents = await ResultAsync.combineWithAllErrors(
-        [content_part, pdf_part].map((part) =>
-            ResultAsync.fromPromise(
-                util.email.imap_connection.getPartData(message, part),
-                (err) => {
-                    logger.error(err);
-                    return `Failed to get data for part ${part}`;
-                },
-            ),
-        ),
-    );
-    if (contents.isErr()) {
-        return err(contents.error.join('\n'));
-    }
-
-    const [content, pdf] = contents.value;
-
-    const pdf_file_path = `${email}_${date.toISOString()}.pdf`;
-    await Bun.write(pdf_file_path, pdf);
-    logger.info(`${pdf_file_path} is written`);
-
-    const file_id = await util.drive.upload_file(
-        pdf_file_path,
-        'application/pdf',
-        [process.env.RESUME_DIR_ID!],
-    );
-    if (file_id.isErr()) {
-        return err(file_id.error);
-    }
-
-    const candidate_id = (
-        await query.get_candidate(pool, {
-            email,
-        })
-    )?.id;
-    if (candidate_id === undefined) {
-        return err('Received resume from unknown email');
-    }
+    logger.info(file_id);
 
     query.create_resume(pool, {
-        id: message.attributes.uid,
+        id: uid,
         gmailId: gmail_id,
         candidateId: candidate_id,
-        // HACK: use local file path
-        pdfPath: pdf_file_path,
+        pdfPath: file_id,
         createdAt: date,
         content,
         subject,
     });
     logger.info('Written resume data to database');
 
-    return ok(undefined);
+    return neverthrow.ok(undefined);
 };
 
 const main = async () => {
-    const criterias = [
-        // HACK: use big number instead of *
-        ['UID', `${last_known_uid + 1}:1000000000`],
-        ['HEADER', 'SUBJECT', 'Résumé'],
-    ];
-    const options = {
-        bodies: ['HEADER', 'HEADER.FIELDS (FROM SUBJECT)'],
-        struct: true,
-    };
-
-    const messages = await util.email.fetch(criterias, options);
-    if (messages.isErr()) return err(messages.error);
-    if (messages.value.length == 0) {
-        logger.info('No new resume');
-        return ok(undefined);
+    const messages = await util.email.fetch(
+        {
+            uid: `${last_known_uid + 1}:1000000000`,
+            subject: 'Résumé',
+        },
+        {
+            envelope: true,
+            bodyStructure: true,
+        },
+    );
+    if (messages.isErr()) {
+        return err(messages.error);
     }
 
     const errors = [];
-    for (const message of messages.value.reverse()) {
+    let max_uid = last_known_uid;
+    for (const message of messages.value) {
+        if (message.uid > max_uid) {
+            max_uid = message.uid;
+        }
         const error = await process_message(message);
         if (error.isErr()) {
             errors.push(error.error);
@@ -147,17 +155,13 @@ const main = async () => {
     }
     if (errors.length > 0) return err(errors.join('\n'));
 
-    return ok(undefined);
+    return neverthrow.ok(undefined);
 };
 
 while (true) {
-    try {
-        const error = await main();
-        if (error.isErr()) {
-            logger.error(error.error);
-        }
-    } catch (error) {
-        logger.fatal(error);
+    const error = await main();
+    if (error.isErr()) {
+        logger.error(error.error);
     }
 
     await Bun.sleep(5000);

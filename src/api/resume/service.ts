@@ -3,7 +3,7 @@ import { logger } from '../../logger';
 import { Pool } from 'pg';
 import * as query from '../../database/query_sql';
 import { errAsync, okAsync, ResultAsync } from 'neverthrow';
-import fs from 'fs';
+import * as util from '../../util';
 
 export const get_pdf = (
     resume_id: number,
@@ -20,8 +20,7 @@ export const get_pdf = (
         if (resume === null) {
             return errAsync('No resume with given id');
         }
-        // HACK: use local file
-        return okAsync(fs.readFileSync(resume.pdfPath).toString('base64'));
+        return util.s3.get(resume.pdfPath);
     });
 
 export const get = (
