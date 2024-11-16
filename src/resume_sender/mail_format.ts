@@ -507,8 +507,8 @@ export const mail_format = (html_content: string): string => {
                                   >
                                     <img
                                       width="560"
-                                      src="https://fosigrz.stripocdn.email/content/guids/CABINET_2350960b59d6e99da24f4f771b2377244cbd0e0388b2a502fea05ce913e80938/images/header_mail.png"
-                                      alt=""
+                                      src="https://fosigrz.stripocdn.email/content/guids/CABINET_2350960b59d6e99da24f4f771b2377244cbd0e0388b2a502fea05ce913e80938/images/headermail_Xa0.png"
+
                                       class="adapt-img"
                                       style="
                                         display: block;
