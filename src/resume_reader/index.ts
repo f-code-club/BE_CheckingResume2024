@@ -131,7 +131,7 @@ const main = async () => {
     const messages = await util.email.fetch(
         {
             uid: `${last_known_uid + 1}:1000000000`,
-            subject: 'Résumé',
+            subject: '[F-CODE]RESUME-',
         },
         {
             envelope: true,
