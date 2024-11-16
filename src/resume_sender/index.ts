@@ -3,6 +3,7 @@ import { pool } from '../database';
 import * as query from '../database/query_sql';
 import { logger } from '../logger';
 import * as util from '../util';
+import { mail_format } from './mail_format';
 
 const process_resumes = (
     resume: query.get_approved_feedbacksRow,
@@ -12,7 +13,7 @@ const process_resumes = (
             resume.email,
             resume.gmailId,
             resume.subject,
-            `<p>Score: ${resume.score}</p><br><p>Feedback: ${resume.feedback}</p>`,
+            mail_format(resume.feedback ? resume.feedback : ""),
         ),
         (err) => {
             logger.error(err);
@@ -42,7 +43,7 @@ const main = () =>
         }
 
         return ResultAsync.combineWithAllErrors(resumes.map(process_resumes))
-            .map(() => {})
+            .map(() => { })
             .mapErr((errors) => errors.join('\n'));
     });
 
