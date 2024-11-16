@@ -21,7 +21,7 @@ const process_resumes = (
             }
             const emailBody = mail_format(
                 resume.feedback || "",
-                Number(countResult.count)
+                Number(process.env.MAX_SUBMIT_TIME) - Number(countResult.count)
             );
 
             // Step 2: Send an email
