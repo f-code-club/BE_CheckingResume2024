@@ -1,4 +1,4 @@
-export const mail_format = (html_content: string): string => {
+export const mail_format = (feedback: string, time_left: number): string => {
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
 <html
   dir="ltr"
@@ -48,7 +48,8 @@ export const mail_format = (html_content: string): string => {
     />
     <!--<![endif]-->
     <style type="text/css">
-      @media screen and (max-width: 0px) { .rollover:hover .rollover-first {
+      @media screen and (max-width: 0px) {
+        .rollover:hover .rollover-first {
           max-height: 0px !important;
           display: none !important;
         }
@@ -508,7 +509,7 @@ export const mail_format = (html_content: string): string => {
                                     <img
                                       width="560"
                                       src="https://fosigrz.stripocdn.email/content/guids/CABINET_2350960b59d6e99da24f4f771b2377244cbd0e0388b2a502fea05ce913e80938/images/headermail_Xa0.png"
-
+                                      alt=""
                                       class="adapt-img"
                                       style="
                                         display: block;
@@ -771,7 +772,13 @@ export const mail_format = (html_content: string): string => {
                                             font-size: 14px;
                                           "
                                         >
-                                        ${html_content}
+
+
+                                        <p>Chào bạn, cảm ơn bạn đã tham gia thử thách đầu tiên của F-Code.</p>
+                                        <p>Sau đây là những nhận xét về Résumé của bạn đã gửi cho chúng mình:</p>
+                                        <p>${feedback}</p>
+                                        <p>số lần nộp còn lại: ${time_left}</p>
+                                        <p><strong><i>Thanks and best regards!</i></strong></p>
                                         </p>
                                       </div>
                                     </div>
