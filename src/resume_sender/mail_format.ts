@@ -776,8 +776,8 @@ export const mail_format = (feedback: string, time_left: number): string => {
 
                                         <p>Chào bạn, cảm ơn bạn đã tham gia thử thách đầu tiên của F-Code.</p>
                                         <p>Sau đây là những nhận xét về Résumé của bạn đã gửi cho chúng mình:</p>
-                                        <p>${feedback}</p>
-                                        <p>số lần nộp còn lại: ${time_left}</p>
+                                        <p> ${feedback}</p>
+                                        <p>Số lần nộp còn lại: <span style="font-weight: bold;">${time_left}</span></p>
                                         <p><strong><i>Thanks and best regards!</i></strong></p>
                                         </p>
                                       </div>
