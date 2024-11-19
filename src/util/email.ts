@@ -38,7 +38,7 @@ export const fetch = async (
     options: FetchQueryObject,
 ) => {
     let error = await ResultAsync.fromPromise(
-        imap_connection.getMailboxLock('INBOX'),
+        imap_connection.mailboxOpen('INBOX'),
         (err) => {
             logger.error(err);
             return 'Failed to open email inbox';
