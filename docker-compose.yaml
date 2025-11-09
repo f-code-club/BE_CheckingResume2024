@@ -72,31 +72,33 @@ services:
       - checkresume-network
     restart: unless-stopped
 
-#  resume-postgres:
-#    container_name: resume_postgres
-#    image: postgres:14.12-bullseye
-#    restart: always
-#    environment:
-#      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-#      POSTGRES_USER: ${POSTGRES_USER}
-#      POSTGRES_DB: ${POSTGRES_DB}
-#    networks:
-#      - checkresume-network
-#    ports:
-#      - 12691:5432
+  resume-postgres:
+    container_name: resume_postgres
+    image: postgres:14.12-bullseye
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+    networks:
+      - checkresume-network
+    ports:
+      - 12691:5432
 
-#  resume_pgadmin:
-#    container_name: resume-pgadmin
-#    image: elestio/pgadmin:REL-8_6
-#    restart: always
-#    environment:
-#      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
-#      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
-#      PGADMIN_LISTEN_PORT: 5050
-#    networks:
-#      - checkresume-network
-#    ports:
-#      - 12692:5050
+  resume_pgadmin:
+    container_name: resume-pgadmin
+    image: elestio/pgadmin:REL-8_6
+    restart: always
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
+      PGADMIN_LISTEN_PORT: 5050
+    networks:
+      - checkresume-network
+    ports:
+      - 12692:5050
 networks:
   checkresume-network:
     external: true
